@@ -8,16 +8,44 @@ import {ACCFInteractionGate} from "../assets/erc-9999/contracts/examples/ACCFInt
 
 /// @notice The three worked cases of the specification, end to end.
 contract ACCFCasesTest is ACCFBase {
-    // requirements whose Baseline minimum includes the boundary
-    uint256 internal constant BOUNDARY_BOUND =
-        (1 << 10) | (1 << 14) | (1 << 19) | (1 << 20) | (1 << 21) | (1 << 23) | (1 << 26);
+    // the lineage requirements (classes 7, 16, 24), which depend on the model through Case A's declared relation
+    uint256 internal constant LINEAGE_INFRA = 1 << 6;
+    uint256 internal constant LINEAGE_PROTO = 1 << 15;
+    uint256 internal constant LINEAGE_ECON = 1 << 23;
+    uint256 internal constant ALL = INFRA | PROTO | ECON;
+
+    /// @dev Case A's unit declares that its lineage scheme depends on the intelligence supply: copies run the
+    ///      model under its licence.
+    function _registerLicensed(address ctrl, string memory name) internal returns (bytes32 unitId) {
+        T.UnitInput memory input = _unitInput(name);
+        input.relationEntries = new uint8[](1);
+        input.relationMasks = new uint256[](1);
+        input.relationEntries[0] = T.SCH_LINEAGE;
+        input.relationMasks[0] = uint256(1) << T.SEC_INTELLIGENCE;
+        vm.prank(ctrl);
+        unitId = units.register(input);
+    }
+
+    /// @dev Two statements per axis: the requirements that depend on the model, directly or through the
+    ///      declared relation, and the rest.
+    function _assessAroundModel(bytes32 unitId) internal {
+        uint256 infra = INFRA_MODEL | LINEAGE_INFRA;
+        uint256 proto = PROTO_MODEL | LINEAGE_PROTO;
+        uint256 econ = ECON_MODEL | LINEAGE_ECON;
+        _issue(assessor, unitId, T.AXIS_INFRASTRUCTURE, INFRA & ~infra, T.Result.Satisfied);
+        _issue(assessor, unitId, T.AXIS_INFRASTRUCTURE, infra, T.Result.Satisfied);
+        _issue(assessor, unitId, T.AXIS_PROTOCOL, PROTO & ~proto, T.Result.Satisfied);
+        _issue(assessor, unitId, T.AXIS_PROTOCOL, proto, T.Result.Satisfied);
+        _issue(assessor, unitId, T.AXIS_ECONOMIC, ECON & ~econ, T.Result.Satisfied);
+        _issue(assessor, unitId, T.AXIS_ECONOMIC, econ, T.Result.Satisfied);
+    }
 
     // ---------------------------------------------------------------------
     // Case A: assessment, upgrade, reassessment
     // ---------------------------------------------------------------------
 
     function test_caseA_assess_upgrade_reassess() public {
-        bytes32 unit = _register(controller, "alpha");
+        bytes32 unit = _registerLicensed(controller, "alpha");
 
         // registration states nothing about completeness
         T.Evaluation memory e = _eval(unit);
@@ -25,7 +53,7 @@ contract ACCFCasesTest is ACCFBase {
         assertFalse(e.cellComplete);
         assertEq(e.open, INFRA | PROTO | ECON);
 
-        _assessSplit(assessor, unit);
+        _assessAroundModel(unit);
         e = _eval(unit);
         _assertResult(e.overall, T.Result.Satisfied);
         _assertResult(e.axes[0], T.Result.Satisfied);
@@ -44,8 +72,9 @@ contract ACCFCasesTest is ACCFBase {
         e = _eval(unit);
         _assertResult(e.overall, T.Result.Undetermined);
         assertFalse(e.cellComplete);
-        // exactly the requirements that depend on the model are open again
-        assertEq(e.open, INFRA_MODEL | PROTO_MODEL | ECON_MODEL);
+        // under the dependencies this unit declared, the requirements that depend on the model are open again:
+        // five directly (classes 2, 4, 14, 21, 23) and three through the lineage scheme (classes 7, 16, 24)
+        assertEq(e.open, INFRA_MODEL | PROTO_MODEL | ECON_MODEL | LINEAGE_INFRA | LINEAGE_PROTO | LINEAGE_ECON);
         assertEq(e.flags, T.FLAG_INAPPLICABLE);
 
         // the affected statement is kept as it was issued and no longer supports a current judgment
@@ -60,14 +89,14 @@ contract ACCFCasesTest is ACCFBase {
         assertTrue(applicable);
 
         // only the affected requirements are assessed again
-        _issue(assessor, unit, T.AXIS_INFRASTRUCTURE, INFRA_MODEL, T.Result.Satisfied);
-        _issue(assessor, unit, T.AXIS_PROTOCOL, PROTO_MODEL, T.Result.Satisfied);
+        _issue(assessor, unit, T.AXIS_INFRASTRUCTURE, INFRA_MODEL | LINEAGE_INFRA, T.Result.Satisfied);
+        _issue(assessor, unit, T.AXIS_PROTOCOL, PROTO_MODEL | LINEAGE_PROTO, T.Result.Satisfied);
         e = _eval(unit);
         _assertResult(e.axes[0], T.Result.Satisfied);
         _assertResult(e.axes[1], T.Result.Satisfied);
         _assertResult(e.axes[2], T.Result.Undetermined);
         assertFalse(e.cellComplete);
-        _issue(assessor, unit, T.AXIS_ECONOMIC, ECON_MODEL, T.Result.Satisfied);
+        _issue(assessor, unit, T.AXIS_ECONOMIC, ECON_MODEL | LINEAGE_ECON, T.Result.Satisfied);
         e = _eval(unit);
         assertTrue(e.cellComplete);
         assertEq(e.open, 0);
@@ -93,15 +122,29 @@ contract ACCFCasesTest is ACCFBase {
         assertEq(e.flags, T.FLAG_STATE);
         assertEq(uint8(e.state), uint8(T.OperatingState.Maintenance));
 
-        // a repair restores the committed configuration and changes nothing in the manifest
+        // a repair that changed nothing returns the unit, and the results that stood are reported as before
         T.TransitionInput memory repair = _transitionInput(T.KIND_REPAIR);
         vm.prank(controller);
         units.transition(unit, repair);
         assertFalse(_eval(unit).cellComplete);
-
         _setState(controller, unit, T.KIND_RESUMPTION, T.OperatingState.Active);
         assertTrue(_eval(unit).cellComplete);
-        assertEq(units.transitionCount(unit), 4);
+
+        // a repair that restored the memory state reconfirms that entry: what depended on it is confirmed again
+        _setState(controller, unit, T.KIND_SUSPENSION, T.OperatingState.Maintenance);
+        repair.entries = new uint8[](1);
+        repair.entryHashes = new bytes32[](1);
+        repair.entries[0] = T.SEC_STATE;
+        repair.entryHashes[0] = _entryHash("alpha", T.SEC_STATE, 1);
+        vm.prank(controller);
+        units.transition(unit, repair);
+        _setState(controller, unit, T.KIND_RESUMPTION, T.OperatingState.Active);
+        T.Evaluation memory restored = _eval(unit);
+        assertFalse(restored.cellComplete);
+        assertEq(restored.open, INFRA);
+        _issue(assessor, unit, T.AXIS_INFRASTRUCTURE, INFRA, T.Result.Satisfied);
+        assertTrue(_eval(unit).cellComplete);
+        assertEq(units.transitionCount(unit), 7);
     }
 
     // ---------------------------------------------------------------------
@@ -150,11 +193,10 @@ contract ACCFCasesTest is ACCFBase {
         assertEq(e.open, INFRA | PROTO | ECON);
         assertFalse(e.cellComplete);
 
-        // what the parent granted left its boundary: with one statement per requirement, exactly the
-        // conclusions bound to the boundary are open again
+        // what the parent granted left its boundary, and the boundary is a coordinate of every conclusion
         e = _eval(parent);
         assertFalse(e.cellComplete);
-        assertEq(e.open, BOUNDARY_BOUND);
+        assertEq(e.open, ALL);
 
         // the parent's account stays the parent's
         vm.expectRevert(
@@ -254,14 +296,12 @@ contract ACCFCasesTest is ACCFBase {
         assertEq(units.unitOf(predecessor).claimCount, 0);
         assertEq(units.unitOf(successor).claimCount, 2);
 
-        // the successor's boundary changed. Its statements each cover a whole axis, so the two statements
-        // that depend on the boundary lapse whole; the infrastructure statement stands
+        // the successor's boundary changed: what it answers for is different, so every conclusion about it is
+        // reached again
         T.Evaluation memory e = _eval(successor);
         assertFalse(e.cellComplete);
-        assertEq(e.open, PROTO | ECON);
-        _assertResult(e.axes[0], T.Result.Satisfied);
-        _issue(assessor, successor, T.AXIS_PROTOCOL, PROTO, T.Result.Satisfied);
-        _issue(assessor, successor, T.AXIS_ECONOMIC, ECON, T.Result.Satisfied);
+        assertEq(e.open, ALL);
+        _assessAll(assessor, successor);
         assertTrue(_eval(successor).cellComplete);
 
         // the predecessor is retired: its record stays, nothing new is stated about it
@@ -297,6 +337,9 @@ contract ACCFCasesTest is ACCFBase {
         units.approveAccount(a, agentA, true);
         vm.prank(agentA);
         units.claimAccount(a);
+        // A's agent may act for A on interactions; the grant is part of what A is assessed with
+        vm.prank(ctrlA);
+        units.setOperator(a, agentA, uint256(1) << 128, T0 + 30 * DAY);
         _assessAll(assessor, a);
         _assessAll(assessor, b);
     }
@@ -328,7 +371,7 @@ contract ACCFCasesTest is ACCFBase {
         assertEq(units.unitOf(g).memberCount, 2);
         assertEq(units.unitOf(g).boundaryVersion, 3);
         assertFalse(_eval(a).cellComplete);
-        assertEq(_eval(a).open, PROTO | ECON);
+        assertEq(_eval(a).open, ALL);
         assertTrue(_eval(b).cellComplete);
 
         // the group cannot count a member's account as its own
@@ -345,15 +388,24 @@ contract ACCFCasesTest is ACCFBase {
         assertTrue(_eval(g).cellComplete);
         assertFalse(_eval(a).cellComplete);
 
-        // a member leaves: the group's boundary changed and its boundary-bound conclusions are open again
-        vm.prank(ctrlA);
-        units.endMembership(g, a, false, true, keccak256("exit a"), "ipfs://exit-a");
+        // the group removes B, which joined unaffected: the group's conclusions are open again, B's stand
+        vm.prank(ctrlG);
+        units.endMembership(g, b, true, false, keccak256("exit b"), "ipfs://exit-b");
         T.Evaluation memory e = _eval(g);
         assertFalse(e.cellComplete);
-        assertEq(e.open, PROTO | ECON);
-        _issue(assessor, g, T.AXIS_PROTOCOL, PROTO, T.Result.Satisfied);
-        _issue(assessor, g, T.AXIS_ECONOMIC, ECON, T.Result.Satisfied);
+        assertEq(e.open, ALL);
+        assertTrue(_eval(b).cellComplete);
+        _assessAll(assessor, g);
         assertTrue(_eval(g).cellComplete);
+
+        // A, reassessed as a member, is removed by the group: the dependency A declared when joining applies,
+        // although A did not report anything at the removal
+        _assessAll(assessor, a);
+        assertTrue(_eval(a).cellComplete);
+        vm.prank(ctrlG);
+        units.endMembership(g, a, true, false, keccak256("exit a"), "ipfs://exit-a");
+        assertFalse(_eval(a).cellComplete);
+        assertEq(_eval(a).open, ALL);
 
         // a unit with members or memberships cannot be retired: nothing owed may lose its bearer
         T.TransitionInput memory retire = _transitionInput(T.KIND_RETIREMENT);
@@ -387,12 +439,11 @@ contract ACCFCasesTest is ACCFBase {
         bytes32 standard = keccak256("ERC-8414");
         uint256 scope = gate.SCOPE_INTERACT();
 
+        assertEq(scope, uint256(1) << 128);
         vm.prank(ctrlA);
         gate.declareBinding(a, slot, standard, 1);
         vm.prank(ctrlB);
         gate.declareBinding(b, slot, standard, 1);
-        vm.prank(ctrlA);
-        units.setOperator(a, agentA, scope, T0 + 30 * DAY);
 
         // both sides use the same rule set, both are complete, A's agent is authorized: the offer stands
         vm.prank(agentA);
@@ -410,9 +461,14 @@ contract ACCFCasesTest is ACCFBase {
         assertEq(uint8(ground), uint8(ACCFInteractionGate.Refusal.NotAuthorized));
         assertEq(uint8(gate.interactionOf(id).stage), uint8(ACCFInteractionGate.Stage.Offered));
 
-        // once authorized, acceptance, delivery and receipt follow
+        // B grants its agent the scope. That changes B's authorization configuration, so B's conclusions
+        // that depend on it are not current until B is assessed again with the grant in place
         vm.prank(ctrlB);
         units.setOperator(b, agentB, scope, T0 + 30 * DAY);
+        vm.prank(agentB);
+        ground = gate.accept(id);
+        assertEq(uint8(ground), uint8(ACCFInteractionGate.Refusal.NotComplete));
+        _assessAll(assessor, b);
         vm.prank(agentB);
         ground = gate.accept(id);
         assertEq(uint8(ground), uint8(ACCFInteractionGate.Refusal.None));

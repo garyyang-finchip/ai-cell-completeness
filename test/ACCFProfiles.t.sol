@@ -188,12 +188,12 @@ contract ACCFProfilesTest is ACCFBase {
         bytes32 unit = _register(controller, "alpha");
         T.StatementInput memory s = _statement(unit, T.AXIS_INFRASTRUCTURE, 1, T.Result.Satisfied);
         s.profileId = thin;
-        s.dependencies = uint256(1) << T.SEC_EXECUTION;
+        _depend(s, uint256(1) << T.SEC_EXECUTION);
         vm.prank(assessor);
         statements.issue(s);
         s = _statement(unit, T.AXIS_ECONOMIC, 2, T.Result.Satisfied);
         s.profileId = thin;
-        s.dependencies = uint256(1) << T.SEC_ECONOMIC;
+        _depend(s, uint256(1) << T.SEC_ECONOMIC);
         vm.prank(assessor);
         statements.issue(s);
 
@@ -224,7 +224,7 @@ contract ACCFProfilesTest is ACCFBase {
         for (uint8 axis = 0; axis < 3; ++axis) {
             T.StatementInput memory s = _statement(unit, axis, uint256(1) << axis, T.Result.Satisfied);
             s.profileId = thin;
-            s.dependencies = reqs[axis].dependencies;
+            _depend(s, reqs[axis].dependencies);
             vm.prank(assessor);
             statements.issue(s);
         }

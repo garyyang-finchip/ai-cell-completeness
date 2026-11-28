@@ -5,6 +5,18 @@ import {ACCFBase} from "./ACCFBase.sol";
 import {ACCFTypes as T} from "../assets/erc-9999/contracts/interfaces/ACCFTypes.sol";
 import {ACCFErrors} from "../assets/erc-9999/contracts/ACCFErrors.sol";
 
+contract SupportingAdapter {
+    bool internal _supported = true;
+
+    function withdraw() external {
+        _supported = false;
+    }
+
+    function probe(address, bytes32, address, bytes32, bytes32) external view returns (uint256, uint256) {
+        return (_supported ? 1 : 2, 0);
+    }
+}
+
 /// @notice The things that must not happen, one test per group. Other suites repeat several of them in
 ///         more detail; this one is the list a reader can check against the specification.
 contract ACCFNegativeTest is ACCFBase {
@@ -217,7 +229,7 @@ contract ACCFNegativeTest is ACCFBase {
 
         T.StatementInput memory na = _statement(unit, T.AXIS_INFRASTRUCTURE, uint256(1) << 27, T.Result.NotApplicable);
         na.profileId = embodied;
-        na.dependencies = uint256(1) << 40;
+        _depend(na, (uint256(1) << 40) | T.DEP_BOUNDARY);
         vm.prank(assessor);
         statements.issue(na);
         e = statements.evaluate(unit, policy);
@@ -226,7 +238,7 @@ contract ACCFNegativeTest is ACCFBase {
 
         // a statement that mixes it with a Baseline requirement cannot be "not applicable"
         na.coverage = (uint256(1) << 27) | 1;
-        na.dependencies = (uint256(1) << 40) | 1;
+        _depend(na, (uint256(1) << 40) | _dependencies(1));
         vm.expectRevert(ACCFErrors.NotApplicableRefused.selector);
         vm.prank(assessor);
         statements.issue(na);
@@ -295,13 +307,149 @@ contract ACCFNegativeTest is ACCFBase {
         assertFalse(e.cellComplete);
     }
 
-    /// Restoring an earlier configuration restores what was stated about that configuration, inside its validity.
-    function test_rollback_restores_the_statements_of_the_restored_configuration() public {
+    // requirements whose Baseline minimum includes the authorization configuration: classes 6, 12, 16, 17, 18,
+    // 19 and 23
+    uint256 internal constant AUTHZ_BOUND =
+        (1 << 5) | (1 << 11) | (1 << 15) | (1 << 16) | (1 << 17) | (1 << 18) | (1 << 22);
+
+    /// 11. A statement prepared for one state is recorded as being about another.
+    function test_11_a_statement_is_about_the_state_it_was_prepared_for() public {
+        // the assessor prepares its three statements for the configuration it examined
+        T.StatementInput memory infra = _statement(unit, T.AXIS_INFRASTRUCTURE, INFRA, T.Result.Satisfied);
+        T.StatementInput memory proto = _statement(unit, T.AXIS_PROTOCOL, PROTO, T.Result.Satisfied);
+        T.StatementInput memory econ = _statement(unit, T.AXIS_ECONOMIC, ECON, T.Result.Satisfied);
+        // the unit changes its model before the statements are recorded
+        _upgrade(controller, unit, "alpha", T.SEC_INTELLIGENCE, 2);
+        bytes32 current = units.dependencyDigest(unit, infra.dependencies);
+        vm.expectRevert(abi.encodeWithSelector(ACCFErrors.StateChanged.selector, infra.expectedDigest, current));
+        vm.prank(assessor);
+        statements.issue(infra);
+        vm.expectRevert();
+        vm.prank(assessor);
+        statements.issue(proto);
+        vm.expectRevert();
+        vm.prank(assessor);
+        statements.issue(econ);
+        assertFalse(_eval(unit).cellComplete);
+
+        // a change the statement does not depend on does not stand in its way
+        T.StatementInput memory execution = _statement(unit, T.AXIS_INFRASTRUCTURE, 1, T.Result.Satisfied);
+        _upgrade(controller, unit, "alpha", T.SCH_COMPOSITION, 2);
+        vm.prank(assessor);
+        statements.issue(execution);
+    }
+
+    /// 12. An authorization given for one kind of change carries another.
+    function test_12_a_scope_does_not_carry_changes_outside_it() public {
+        address maintainer = makeAddr("maintainer");
+        vm.prank(controller);
+        units.setOperator(unit, maintainer, T.SCOPE_MANIFEST, T0 + DAY);
+        _setState(controller, unit, T.KIND_SUSPENSION, T.OperatingState.Suspended);
+        T.TransitionInput memory repair = _transitionInput(T.KIND_REPAIR);
+        repair.state = T.OperatingState.Active;
+        vm.expectRevert(abi.encodeWithSelector(ACCFErrors.NotAuthorized.selector, unit, maintainer));
+        vm.prank(maintainer);
+        units.transition(unit, repair);
+        T.TransitionInput memory upgrade = _transitionInput(T.KIND_UPGRADE);
+        upgrade.entries = new uint8[](1);
+        upgrade.entryHashes = new bytes32[](1);
+        upgrade.entries[0] = T.SEC_CAPABILITY;
+        upgrade.entryHashes[0] = _entryHash("alpha", T.SEC_CAPABILITY, 2);
+        upgrade.descriptorHash = keccak256("wider duties");
+        vm.expectRevert(abi.encodeWithSelector(ACCFErrors.NotAuthorized.selector, unit, maintainer));
+        vm.prank(maintainer);
+        units.transition(unit, upgrade);
+    }
+
+    /// 13. A membership the member declared it depends on ends, and the member's conclusions stand.
+    function test_13_a_declared_dependency_on_a_group_outlives_the_removal() public {
+        bytes32 group = _registerRanked(stranger, "provider group", 1);
+        vm.prank(controller);
+        bytes32 proposal = units.proposeMembership(group, unit, false, true, keccak256("compute for members"), "", T0 + DAY);
+        vm.prank(stranger);
+        units.acceptMembership(proposal, false);
         _assessAll(assessor, unit);
+        assertTrue(_eval(unit).cellComplete);
+        // the group removes the member; the member reports nothing
+        vm.prank(stranger);
+        units.endMembership(group, unit, true, false, keccak256("removed"), "");
+        T.Evaluation memory e = _eval(unit);
+        assertFalse(e.cellComplete);
+        assertEq(e.flags, T.FLAG_INAPPLICABLE);
+    }
+
+    /// 14. A change of who can act for a unit leaves the conclusions about its authority in force.
+    function test_14_authorization_changes_reach_the_conclusions_that_depend_on_them() public {
+        _assessEach(assessor, unit);
+        assertTrue(_eval(unit).cellComplete);
+        // a new recovery authority: the controller is the same, the authority is not
+        vm.prank(controller);
+        units.setRecovery(unit, makeAddr("recovery"));
+        T.Evaluation memory e = _eval(unit);
+        assertFalse(e.cellComplete);
+        assertEq(e.open, AUTHZ_BOUND);
+        assertEq(e.flags, T.FLAG_INAPPLICABLE);
+
+        // a grant made before the assessment lapses at its expiry, without any transaction
+        bytes32 other = _register(controller, "beta");
+        vm.prank(controller);
+        units.setOperator(other, makeAddr("agent"), T.SCOPE_DERIVE, T0 + 10 * DAY);
+        _assessEach(assessor, other);
+        assertTrue(_eval(other).cellComplete);
+        vm.warp(T0 + 10 * DAY + 1);
+        e = _eval(other);
+        assertFalse(e.cellComplete);
+        assertEq(e.open, AUTHZ_BOUND);
+        assertEq(e.flags, T.FLAG_AUTHORIZATION_LAPSED);
+    }
+
+    /// 15. A restored configuration revives the conclusions about the configuration it restores.
+    /// Restoring an earlier configuration does not restore the current conclusions about it. The restored
+    /// commitment is the same; health, permissions, resources and obligations during the change are not shown to
+    /// be. The assessor confirms again, and may refer to the evidence of the earlier statements.
+    function test_15_rollback_does_not_revive_conclusions() public {
+        _assessSplit(assessor, unit);
+        bytes32 earlier = statements.latestOf(unit, profileId, assessor, 1);
         _upgrade(controller, unit, "alpha", T.SEC_INTELLIGENCE, 2);
         assertFalse(_eval(unit).cellComplete);
         _upgrade(controller, unit, "alpha", T.SEC_INTELLIGENCE, 1);
-        assertTrue(_eval(unit).cellComplete);
         assertEq(units.unitOf(unit).manifestVersion, 3);
+        assertEq(units.entryOf(unit, T.SEC_INTELLIGENCE), _entryHash("alpha", T.SEC_INTELLIGENCE, 1));
+        T.Evaluation memory e = _eval(unit);
+        assertFalse(e.cellComplete);
+        assertEq(e.flags, T.FLAG_INAPPLICABLE);
+
+        // a reconfirmation that refers to the earlier statement's evidence restores the conclusion
+        T.StatementInput memory s = _statement(unit, T.AXIS_INFRASTRUCTURE, INFRA_MODEL, T.Result.Satisfied);
+        s.supersedes = earlier;
+        s.evidenceHash = statements.statementOf(earlier).evidenceHash;
+        vm.prank(assessor);
+        statements.issue(s);
+        _issue(assessor, unit, T.AXIS_PROTOCOL, PROTO_MODEL, T.Result.Satisfied);
+        _issue(assessor, unit, T.AXIS_ECONOMIC, ECON_MODEL, T.Result.Satisfied);
+        assertTrue(_eval(unit).cellComplete);
+    }
+
+    /// 16. A dynamic reference that nobody read supports a unit reported cell-complete. The reference adapters
+    ///     and failing adapters are covered in ACCFAdapters.t.sol, including adapters that use up their gas,
+    ///     answer at length or report an expiry out of range.
+    function test_16_unread_dynamic_evidence_does_not_make_a_unit_current() public {
+        SupportingAdapter adapter = new SupportingAdapter();
+        _assessAll(assessor, unit);
+        T.StatementInput memory s = _statement(unit, T.AXIS_PROTOCOL, PROTO, T.Result.Satisfied);
+        s.refs = new T.EvidenceRef[](1);
+        s.refs[0] = T.EvidenceRef(address(adapter), address(adapter), keccak256("licence"), bytes32(0), true);
+        vm.prank(assessor);
+        statements.issue(s);
+        bytes32 live = _policy(assessor, T.MIX_SINGLE_ASSESSOR, T.CONFLICT_UNDETERMINED, true);
+        assertTrue(statements.isCellComplete(unit, live));
+        adapter.withdraw();
+        // read: the reference lapsed
+        assertFalse(statements.isCellComplete(unit, live));
+        // not read: a snapshot, labelled as such, and not a current completeness
+        T.Evaluation memory e = _eval(unit);
+        _assertResult(e.overall, T.Result.Satisfied);
+        assertEq(e.flags, T.FLAG_EVIDENCE_UNVERIFIED);
+        assertFalse(e.cellComplete);
     }
 }

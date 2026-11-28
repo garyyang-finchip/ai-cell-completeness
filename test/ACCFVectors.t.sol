@@ -23,6 +23,7 @@ contract ACCFVectorsTest is ACCFBase {
         string memory json = vm.readFile(string.concat(DIR, "constants.json"));
         assertEq(vm.parseJsonBytes32(json, ".manifestDomain.value"), T.MANIFEST_DOMAIN);
         assertEq(vm.parseJsonBytes32(json, ".manifestDomain.value"), keccak256(bytes(vm.parseJsonString(json, ".manifestDomain.text"))));
+        assertEq(vm.parseJsonUint(json, ".dependencyBits.authorization"), T.DEP_AUTHORIZATION);
         assertEq(vm.parseJsonUint(json, ".dependencyBits.control"), T.DEP_CONTROL);
         assertEq(vm.parseJsonUint(json, ".dependencyBits.boundary"), T.DEP_BOUNDARY);
         assertEq(vm.parseJsonUint(json, ".dependencyBits.entryMask"), T.ENTRY_MASK);
@@ -86,6 +87,11 @@ contract ACCFVectorsTest is ACCFBase {
         assertEq(vm.parseJsonUint(json, ".flags.state"), T.FLAG_STATE);
         assertEq(vm.parseJsonUint(json, ".flags.notBaseline"), T.FLAG_NOT_BASELINE);
         assertEq(vm.parseJsonUint(json, ".flags.profileDeprecated"), T.FLAG_PROFILE_DEPRECATED);
+        assertEq(vm.parseJsonUint(json, ".flags.authorizationLapsed"), T.FLAG_AUTHORIZATION_LAPSED);
+        assertEq(vm.parseJsonUint(json, ".flags.evidenceUnverified"), T.FLAG_EVIDENCE_UNVERIFIED);
+        assertEq(vm.parseJsonUint(json, ".adapterCall.gas"), statements.ADAPTER_GAS());
+        assertEq(vm.parseJsonUint(json, ".adapterCall.reserve"), statements.ADAPTER_RESERVE());
+        assertEq(vm.parseJsonUint(json, ".adapterCall.maxValidUntil"), type(uint48).max);
 
         assertEq(vm.parseJsonBytes32(json, ".methods.example.value"), METHOD);
     }
@@ -111,6 +117,38 @@ contract ACCFVectorsTest is ACCFBase {
         assertFalse(vm.keyExistsJson(json, _at(".classes", count, ".id")));
     }
 
+    function _digestsAt(string memory json, bytes32 unit, string memory version) internal view returns (uint256 count) {
+        while (vm.keyExistsJson(json, _at(".digests", count, ".mask"))) {
+            uint256 mask = vm.parseJsonUint(json, _at(".digests", count, ".mask"));
+            assertEq(units.dependencyClosure(unit, mask), vm.parseJsonUint(json, _at(".digests", count, ".closure")));
+            assertEq(units.dependencyDigest(unit, mask), vm.parseJsonBytes32(json, _at(".digests", count, version)));
+            ++count;
+        }
+    }
+
+    function _revisionsAt(string memory json, bytes32 unit, string memory version) internal view {
+        uint256 i;
+        string memory prefix = string.concat(version, ".revisions");
+        while (vm.keyExistsJson(json, _at(prefix, i, ".index"))) {
+            uint8 entry = uint8(vm.parseJsonUint(json, _at(prefix, i, ".index")));
+            assertEq(units.revisionOf(unit, entry), vm.parseJsonUint(json, _at(prefix, i, ".revision")));
+            ++i;
+        }
+        assertGt(i, 0);
+    }
+
+    function _changeTo(address owner, bytes32 unit, string memory json, string memory version, uint256[] memory changed) internal {
+        T.TransitionInput memory upgrade = _transitionInput(T.KIND_UPGRADE);
+        upgrade.entries = new uint8[](changed.length);
+        upgrade.entryHashes = new bytes32[](changed.length);
+        for (uint256 i = 0; i < changed.length; ++i) {
+            upgrade.entries[i] = uint8(changed[i]);
+            upgrade.entryHashes[i] = vm.parseJsonBytes32(json, _at(string.concat(version, ".entries"), changed[i], ".commitment"));
+        }
+        vm.prank(owner);
+        units.transition(unit, upgrade);
+    }
+
     function test_manifest_root_and_digests() public {
         string memory json = vm.readFile(string.concat(DIR, "manifest.json"));
         address owner = vm.parseJsonAddress(json, ".unit.controller");
@@ -123,6 +161,15 @@ contract ACCFVectorsTest is ACCFBase {
             assertEq(vm.parseJsonUint(json, _at(".version1.entries", i, ".index")), i);
             input.entryHashes[i] = vm.parseJsonBytes32(json, _at(".version1.entries", i, ".commitment"));
         }
+        uint256 relations;
+        while (vm.keyExistsJson(json, _at(".relations", relations, ".index"))) ++relations;
+        input.relationEntries = new uint8[](relations);
+        input.relationMasks = new uint256[](relations);
+        for (uint256 i = 0; i < relations; ++i) {
+            input.relationEntries[i] = uint8(vm.parseJsonUint(json, _at(".relations", i, ".index")));
+            input.relationMasks[i] = vm.parseJsonUint(json, _at(".relations", i, ".mask"));
+        }
+        assertGt(relations, 0);
         vm.prank(owner);
         bytes32 unit = units.register(input);
 
@@ -131,31 +178,23 @@ contract ACCFVectorsTest is ACCFBase {
         assertEq(u.manifestRoot, vm.parseJsonBytes32(json, ".version1.root"));
         assertEq(u.boundaryVersion, vm.parseJsonUint(json, ".unit.boundaryVersion"));
         assertEq(u.controlVersion, vm.parseJsonUint(json, ".unit.controlVersion"));
+        assertEq(u.authorizationRevision, vm.parseJsonUint(json, ".unit.authorizationRevision"));
+        _revisionsAt(json, unit, ".version1");
+        assertEq(_digestsAt(json, unit, ".version1"), 10);
 
-        uint256 digests;
-        while (vm.keyExistsJson(json, _at(".digests", digests, ".mask"))) {
-            uint256 mask = vm.parseJsonUint(json, _at(".digests", digests, ".mask"));
-            assertEq(units.dependencyDigest(unit, mask), vm.parseJsonBytes32(json, _at(".digests", digests, ".version1")));
-            ++digests;
-        }
-        assertEq(digests, 9);
-
-        // the second version of the manifest changes exactly the entries the vector names
+        // the second version changes exactly the entries the vector names
         uint256[] memory changed = vm.parseJsonUintArray(json, ".version2.changed");
-        T.TransitionInput memory upgrade = _transitionInput(T.KIND_UPGRADE);
-        upgrade.entries = new uint8[](changed.length);
-        upgrade.entryHashes = new bytes32[](changed.length);
-        for (uint256 i = 0; i < changed.length; ++i) {
-            upgrade.entries[i] = uint8(changed[i]);
-            upgrade.entryHashes[i] = vm.parseJsonBytes32(json, _at(".version2.entries", changed[i], ".commitment"));
-        }
-        vm.prank(owner);
-        units.transition(unit, upgrade);
+        _changeTo(owner, unit, json, ".version2", changed);
         assertEq(units.unitOf(unit).manifestRoot, vm.parseJsonBytes32(json, ".version2.root"));
-        for (uint256 i = 0; i < digests; ++i) {
-            uint256 mask = vm.parseJsonUint(json, _at(".digests", i, ".mask"));
-            assertEq(units.dependencyDigest(unit, mask), vm.parseJsonBytes32(json, _at(".digests", i, ".version2")));
-        }
+        _revisionsAt(json, unit, ".version2");
+        _digestsAt(json, unit, ".version2");
+
+        // rolling back restores the root and none of the digests that reach the restored entry
+        _changeTo(owner, unit, json, ".version1", changed);
+        assertEq(units.unitOf(unit).manifestRoot, vm.parseJsonBytes32(json, ".rollback.root"));
+        assertEq(units.unitOf(unit).manifestRoot, vm.parseJsonBytes32(json, ".version1.root"));
+        _revisionsAt(json, unit, ".rollback");
+        _digestsAt(json, unit, ".version3");
     }
 
     function test_interface_identifiers() public view {

@@ -104,7 +104,7 @@ def check_class_table(text):
         problem(f"the class table has {len(rows)} rows, the vectors have {len(classes)} classes")
         return
     for (number, axis, _title, dependencies), cls in zip(rows, classes):
-        names = sorted(d.strip().strip("`").replace("control relation", "relation:control") for d in dependencies.split(","))
+        names = sorted(d.strip().strip("`").replace("control relation", "relation:control").replace("authorization configuration", "relation:authorization") for d in dependencies.split(","))
         if int(number) != cls["id"] or "IPE"[cls["axis"]] != axis or names != sorted(cls["dependencies"]):
             problem(f"class {number} of the specification differs from the vectors: {names} against {sorted(cls['dependencies'])}")
 

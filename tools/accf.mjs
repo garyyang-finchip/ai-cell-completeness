@@ -69,16 +69,21 @@ export const ENTRY_INDEX = Object.fromEntries([
   ...SECTIONS.map((name, i) => [name, i]),
   ...SCHEMES.map((name, i) => ["scheme:" + name, 8 + i]),
 ]);
+export const DEP_AUTHORIZATION = 1n << 253n;
 export const DEP_CONTROL = 1n << 254n;
 export const DEP_BOUNDARY = 1n << 255n;
 export const ENTRY_MASK = (1n << 240n) - 1n;
 export const MANIFEST_DOMAIN = hashText("ACCF manifest root v1");
 
-/** Dependency mask from names: entry names, "relation:control" for the control relation, "boundary" for the boundary. */
+/**
+ * Dependency mask from names: entry names, "relation:control" for the controller, "relation:authorization" for
+ * the authorization configuration, "boundary" for the subject, its duties and its boundary.
+ */
 export function maskOf(names) {
   let mask = 0n;
   for (const name of names) {
     if (name === "relation:control") mask |= DEP_CONTROL;
+    else if (name === "relation:authorization") mask |= DEP_AUTHORIZATION;
     else if (name === "boundary") mask |= DEP_BOUNDARY;
     else if (name in ENTRY_INDEX) mask |= 1n << BigInt(ENTRY_INDEX[name]);
     else if (/^extension:[0-9]+$/.test(name)) mask |= 1n << BigInt(name.slice(10));
@@ -102,14 +107,64 @@ export function manifestRoot(pairs) {
   return keccak256(coder.encode(["bytes32", "uint8[]", "bytes32[]"], [MANIFEST_DOMAIN, pairs.map((p) => p[0]), pairs.map((p) => p[1])]));
 }
 
-/** Digest of the current values of everything a dependency mask names. An absent entry contributes zero. */
+/**
+ * Declared relations of a manifest as [index, mask] pairs: an entry or scheme that lists what it depends on in
+ * its own `dependsOn` member. The member is part of the entry, so declaring or changing it changes the entry.
+ */
+export function manifestRelations(manifest) {
+  const out = [];
+  for (const name of SECTIONS) if (manifest.entries?.[name]?.dependsOn) out.push([ENTRY_INDEX[name], maskOf(manifest.entries[name].dependsOn)]);
+  for (const name of SCHEMES) if (manifest.schemes?.[name]?.dependsOn) out.push([ENTRY_INDEX["scheme:" + name], maskOf(manifest.schemes[name].dependsOn)]);
+  out.sort((a, b) => a[0] - b[0]);
+  return out;
+}
+
+/** `mask` closed under declared relations. */
+export function dependencyClosure(mask, relations = []) {
+  const byIndex = new Map(relations);
+  let closed = mask;
+  let frontier = mask & ENTRY_MASK;
+  while (frontier !== 0n) {
+    let added = 0n;
+    for (let i = 0; i < 240; i++) if ((frontier >> BigInt(i)) & 1n) added |= byIndex.get(i) ?? 0n;
+    frontier = added & ~closed & ENTRY_MASK;
+    closed |= added;
+  }
+  return closed;
+}
+
+/**
+ * Digest of the current values of everything the closure of a dependency mask names. An absent entry
+ * contributes zero; each entry contributes its commitment and its revision, so a restored commitment is a
+ * different state from the one it restores.
+ * `unit` carries descriptorHash, boundaryVersion, controller, controlVersion, authorizationRevision,
+ * revisions (index to revision) and relations ([index, mask] pairs).
+ */
 export function dependencyDigest(mask, pairs, unit) {
+  const closed = dependencyClosure(mask, unit.relations ?? []);
   const byIndex = new Map(pairs);
   const values = [];
-  for (let i = 0; i < 240; i++) if ((mask >> BigInt(i)) & 1n) values.push(byIndex.get(i) ?? ZERO);
-  const boundary = mask & DEP_BOUNDARY ? keccak256(coder.encode(["bytes32", "uint32"], [unit.descriptorHash, unit.boundaryVersion])) : ZERO;
-  const control = mask & DEP_CONTROL ? keccak256(coder.encode(["address", "uint32"], [unit.controller, unit.controlVersion])) : ZERO;
-  return keccak256(coder.encode(["uint256", "bytes32[]", "bytes32", "bytes32"], [mask, values, boundary, control]));
+  const revisions = [];
+  for (let i = 0; i < 240; i++) {
+    if ((closed >> BigInt(i)) & 1n) {
+      values.push(byIndex.get(i) ?? ZERO);
+      revisions.push(unit.revisions?.[i] ?? 0);
+    }
+  }
+  const boundary = closed & DEP_BOUNDARY ? keccak256(coder.encode(["bytes32", "uint32"], [unit.descriptorHash, unit.boundaryVersion])) : ZERO;
+  const control = closed & DEP_CONTROL ? keccak256(coder.encode(["address", "uint32"], [unit.controller, unit.controlVersion])) : ZERO;
+  const authorization = closed & DEP_AUTHORIZATION
+    ? keccak256(coder.encode(["address", "uint32", "uint32"], [unit.controller, unit.controlVersion, unit.authorizationRevision ?? 0]))
+    : ZERO;
+  return keccak256(
+    coder.encode(["uint256", "bytes32[]", "uint32[]", "bytes32", "bytes32", "bytes32"], [closed, values, revisions, boundary, control, authorization]),
+  );
+}
+
+/** Commitment of a Unit Descriptor. Its metadata member (display names, notes) is not part of it. */
+export function descriptorCommitment(document) {
+  const { metadata, ...committed } = document;
+  return commit(committed);
 }
 
 export function subjectKey(subjectType, subjectData) {
@@ -122,34 +177,38 @@ export function subjectKey(subjectType, subjectData) {
 
 const AXES = ["infrastructure", "protocol", "economic"];
 
-/** [class id, axis, key, title, minimum dependencies] */
+/**
+ * [class id, axis, key, title, minimum dependencies]. Every class depends on the boundary: a conclusion holds
+ * for the subject, duties and boundary it was reached for. A minimum is the least every deployment depends on,
+ * not the whole dependency graph of a unit.
+ */
 export const BASELINE = [
-  [1, 0, "execution", "Execution and resource supply", ["execution"]],
-  [2, 0, "intelligence", "Intelligence supply", ["intelligence"]],
-  [3, 0, "state", "State and memory continuity", ["state"]],
-  [4, 0, "capability", "Capability execution environment", ["capability", "intelligence"]],
-  [5, 0, "maintenance", "Maintenance and recovery", ["maintenance", "state"]],
-  [6, 0, "control", "Control relation and authorization credentials", ["control", "relation:control"]],
-  [7, 0, "lineage-mechanism", "Lineage capability: mechanism", ["scheme:lineage", "execution", "state", "capability", "maintenance"]],
-  [8, 0, "interaction-mechanism", "Interaction capability: mechanism", ["scheme:interaction", "execution", "capability"]],
-  [9, 0, "maintenance-mechanism", "Maintenance capability: mechanism", ["scheme:maintenance", "maintenance"]],
-  [10, 0, "composition-mechanism", "Composition capability: mechanism", ["scheme:composition", "capability"]],
+  [1, 0, "execution", "Execution and resource supply", ["execution", "boundary"]],
+  [2, 0, "intelligence", "Intelligence supply", ["intelligence", "boundary"]],
+  [3, 0, "state", "State and memory continuity", ["state", "boundary"]],
+  [4, 0, "capability", "Capability execution environment", ["capability", "intelligence", "boundary"]],
+  [5, 0, "maintenance", "Maintenance and recovery", ["maintenance", "state", "boundary"]],
+  [6, 0, "control", "Control relation and authorization credentials", ["control", "relation:control", "relation:authorization", "boundary"]],
+  [7, 0, "lineage-mechanism", "Lineage capability: mechanism", ["scheme:lineage", "execution", "state", "capability", "maintenance", "boundary"]],
+  [8, 0, "interaction-mechanism", "Interaction capability: mechanism", ["scheme:interaction", "execution", "capability", "boundary"]],
+  [9, 0, "maintenance-mechanism", "Maintenance capability: mechanism", ["scheme:maintenance", "maintenance", "boundary"]],
+  [10, 0, "composition-mechanism", "Composition capability: mechanism", ["scheme:composition", "capability", "boundary"]],
   [11, 1, "identity", "Subject identification and attribution of conduct", ["protocol", "boundary", "relation:control"]],
-  [12, 1, "authority", "Effective permissions and authorization relations", ["protocol", "control", "relation:control"]],
-  [13, 1, "rules", "Binding, compatibility and enforcement of applicable rules", ["protocol", "capability"]],
-  [14, 1, "safety", "Safety constraints", ["protocol", "intelligence", "capability"]],
+  [12, 1, "authority", "Effective permissions and authorization relations", ["protocol", "control", "relation:control", "relation:authorization", "boundary"]],
+  [13, 1, "rules", "Binding, compatibility and enforcement of applicable rules", ["protocol", "capability", "boundary"]],
+  [14, 1, "safety", "Safety constraints", ["protocol", "intelligence", "capability", "boundary"]],
   [15, 1, "continuity", "Commitments, obligations, exception and exit handling", ["protocol", "boundary"]],
-  [16, 1, "lineage-rules", "Lineage capability: rules", ["scheme:lineage", "protocol", "relation:control"]],
-  [17, 1, "interaction-rules", "Interaction capability: rules", ["scheme:interaction", "protocol"]],
-  [18, 1, "maintenance-rules", "Maintenance capability: rules", ["scheme:maintenance", "protocol", "relation:control"]],
-  [19, 1, "composition-rules", "Composition capability: rules", ["scheme:composition", "protocol"]],
+  [16, 1, "lineage-rules", "Lineage capability: rules", ["scheme:lineage", "protocol", "relation:control", "relation:authorization", "boundary"]],
+  [17, 1, "interaction-rules", "Interaction capability: rules", ["scheme:interaction", "protocol", "relation:authorization", "boundary"]],
+  [18, 1, "maintenance-rules", "Maintenance capability: rules", ["scheme:maintenance", "protocol", "relation:control", "relation:authorization", "boundary"]],
+  [19, 1, "composition-rules", "Composition capability: rules", ["scheme:composition", "protocol", "relation:authorization", "boundary"]],
   [20, 2, "accounting", "Accounting boundary, measurement method and observation window", ["economic", "boundary"]],
   [21, 2, "surplus", "Full cost and strictly positive surplus", ["economic", "execution", "intelligence", "boundary"]],
   [22, 2, "solvency", "Current ability to meet obligations", ["economic", "boundary", "relation:control"]],
-  [23, 2, "replenishment", "Executable replenishment path", ["economic", "execution", "intelligence", "control", "relation:control"]],
+  [23, 2, "replenishment", "Executable replenishment path", ["economic", "execution", "intelligence", "control", "relation:control", "relation:authorization", "boundary"]],
   [24, 2, "lineage-resources", "Lineage capability: resources", ["scheme:lineage", "economic", "boundary"]],
-  [25, 2, "interaction-resources", "Interaction capability: resources", ["scheme:interaction", "economic"]],
-  [26, 2, "maintenance-resources", "Maintenance capability: resources", ["scheme:maintenance", "economic"]],
+  [25, 2, "interaction-resources", "Interaction capability: resources", ["scheme:interaction", "economic", "boundary"]],
+  [26, 2, "maintenance-resources", "Maintenance capability: resources", ["scheme:maintenance", "economic", "boundary"]],
   [27, 2, "composition-resources", "Composition capability: resources", ["scheme:composition", "economic", "boundary"]],
 ];
 const CLASS_BY_KEY = Object.fromEntries(BASELINE.map(([id, axis, key, title, deps]) => [key, { id, axis, key, title, deps }]));
@@ -204,6 +263,9 @@ export const COST_CLASSES = ["inference", "compute-and-hosting", "network-fees",
  */
 export function assessEconomic(e) {
   const out = { notes: [] };
+  // an absent list is not a list of nothing: income that was not stated is not zero income
+  const incomeStated = Array.isArray(e.inflows);
+  if (!incomeStated) out.notes.push("activity income not stated");
   let activity = 0n;
   let support = 0n;
   let eliminated = 0n;
@@ -236,6 +298,9 @@ export function assessEconomic(e) {
     out.surplusResult = "undetermined";
     out.surplusLabel = "cost basis incomplete";
     out.notes.push("cost classes not addressed: " + unaddressed.join(", "));
+  } else if (!incomeStated) {
+    out.surplusResult = "undetermined";
+    out.surplusLabel = "income not stated";
   } else if (activity > cost) {
     out.surplusResult = "satisfied";
     out.surplusLabel = "positive surplus";
@@ -255,12 +320,26 @@ export function assessEconomic(e) {
   else if (["unit", "fiduciary"].includes(r.executor) && r.authorization && r.fundedFrom === "unit") out.replenishmentResult = "satisfied";
   else out.replenishmentResult = "not-satisfied";
 
-  out.sharingResult = "satisfied";
-  for (const shared of e.sharedResources ?? []) {
-    const allocated = shared.allocations.reduce((sum, a) => sum + amount(a.amount), 0n);
-    if (allocated > amount(shared.capacity)) {
-      out.sharingResult = "not-satisfied";
-      out.notes.push(`resource ${shared.key}: allocations ${decimal(allocated)} exceed capacity ${shared.capacity}`);
+  // shared resources: an explicit empty list says there are none; an absent list says nothing
+  if (!Array.isArray(e.sharedResources)) {
+    out.sharingResult = "undetermined";
+    out.notes.push("shared resources not stated");
+  } else {
+    out.sharingResult = "satisfied";
+    for (const shared of e.sharedResources) {
+      const capacity = amount(shared.capacity);
+      const parts = shared.allocations.map((a) => amount(a.amount));
+      if (capacity < 0n || parts.some((v) => v < 0n)) {
+        // a negative allocation cannot offset an allocation above capacity
+        if (out.sharingResult !== "not-satisfied") out.sharingResult = "undetermined";
+        out.notes.push(`resource ${shared.key}: a capacity or allocation is negative`);
+        continue;
+      }
+      const allocated = parts.reduce((sum, v) => sum + v, 0n);
+      if (allocated > capacity) {
+        out.sharingResult = "not-satisfied";
+        out.notes.push(`resource ${shared.key}: allocations ${decimal(allocated)} exceed capacity ${shared.capacity}`);
+      }
     }
   }
   return out;
@@ -323,6 +402,7 @@ function descriptor(name, kind, duties, extra = {}) {
       },
     },
     lineage: extra.lineage ?? { parent: null, disclosure: "public" },
+    metadata: { name, note: "Not committed: the descriptor commitment leaves this member out." },
   };
 }
 
@@ -389,6 +469,7 @@ function manifest(name, model) {
         resources: { allocation: "budget granted from the parent's allowance; no account is shared", cost: "borne by the parent until the child's first settled revenue" },
         mechanism: { derivation: "new identity and keys; runtime and skills installed from pinned packages; memory copied where licensed", migration: "export state, import on the new host, verify, switch", succession: "offer, acceptance, transfer of claims, retirement or new boundary" },
         target: "a registered unit with its own descriptor and manifest, without any conclusion of the parent",
+        dependsOn: ["intelligence"],
         postChecks: ["child self-check passes", "no credential of the parent present in the child", "parent boundary restated"],
         feasibility: [{ kind: "rehearsal", commitment: hashText(name + " derivation rehearsal") }],
       },
@@ -425,8 +506,40 @@ function manifest(name, model) {
   };
 }
 
-function unitRecord(descriptorDocument, manifestDocument) {
-  return { controller: ADDR.controller, controlVersion: 1, boundaryVersion: 1, descriptorHash: commit(descriptorDocument), pairs: manifestEntries(manifestDocument) };
+/**
+ * The registry's view of a freshly registered unit: every listed entry and every entry with a declared relation
+ * at revision 1, no authorization change yet.
+ */
+function unitRecord(descriptorDocument, manifestDocument, extra = {}) {
+  const pairs = manifestEntries(manifestDocument);
+  const relations = manifestRelations(manifestDocument);
+  const revisions = {};
+  for (const [index] of [...pairs, ...relations]) revisions[index] = 1;
+  return {
+    controller: extra.controller ?? ADDR.controller,
+    controlVersion: 1,
+    authorizationRevision: extra.authorizationRevision ?? 0,
+    boundaryVersion: extra.boundaryVersion ?? 1,
+    descriptorHash: descriptorCommitment(descriptorDocument),
+    pairs,
+    relations,
+    revisions: { ...revisions, ...(extra.revisions ?? {}) },
+  };
+}
+
+/** The unit after an upgrade that commits `manifestDocument`: changed entries advance their revision. */
+function upgraded(unit, manifestDocument) {
+  const pairs = manifestEntries(manifestDocument);
+  const before = new Map(unit.pairs);
+  const revisions = { ...unit.revisions };
+  for (const [index, commitment] of pairs) if (before.get(index) !== commitment) revisions[index] = (revisions[index] ?? 0) + 1;
+  return { ...unit, pairs, relations: manifestRelations(manifestDocument), revisions };
+}
+
+/** Requirements whose closed minimum dependencies reach a given entry, by Baseline key. */
+function reaching(entry, relations) {
+  const bit = 1n << BigInt(ENTRY_INDEX[entry]);
+  return BASELINE.filter(([, , , , deps]) => dependencyClosure(maskOf(deps), relations) & bit).map((c) => c[2]);
 }
 
 function referenceProfile() {
@@ -480,7 +593,7 @@ function referenceProfile() {
 
 function statement(caseName, unit, profile, axis, keys, extra = {}) {
   const indices = keys.map((k) => CLASS_BY_KEY[k].id - 1);
-  const dependencies = [...new Set(keys.flatMap((k) => CLASS_BY_KEY[k].deps))];
+  const dependencies = [...new Set([...keys.flatMap((k) => CLASS_BY_KEY[k].deps), ...(extra.dependencies ?? [])])];
   return {
     accf: "statement/1",
     unit: { registry: "units", id: caseName },
@@ -489,6 +602,7 @@ function statement(caseName, unit, profile, axis, keys, extra = {}) {
     result: extra.result ?? "satisfied",
     coverage: indices,
     dependencies,
+    dependencyDigest: dependencyDigest(maskOf(dependencies), unit.pairs, unit),
     boundaryVersion: unit.boundaryVersion,
     manifest: { version: extra.manifestVersion ?? 1, root: manifestRoot(unit.pairs) },
     method: { id: METHOD, name: "example assessment method", version: "1" },
@@ -524,6 +638,7 @@ const HEALTHY = {
   due: "310.00",
   minimumReplenishment: "505.00",
   replenishment: { executor: "unit", authorization: "spending limit of 600 USD per month set by the controller", fundedFrom: "unit" },
+  sharedResources: [],
 };
 
 function buildExamples() {
@@ -540,38 +655,40 @@ function buildExamples() {
     conflictRule: "undetermined",
     acceptedStates: ["active"],
     liveEvidence: true,
-    note: "One assessor has to support all three axes. A statement whose referenced record lapsed does not support.",
+    note: "One assessor has to support all three axes. A statement whose referenced record lapsed does not support. A relying party fixes the policy identifier before it relies on an evaluation; accepting a state other than active is not readiness.",
   };
 
-  // Case A: assessment, upgrade, reassessment
+  // Case A: assessment, upgrade, reassessment. The lineage scheme declares that it relies on the model
+  // (memory is copied only where the model license allows), so a model change reaches it as well.
   const dA = descriptor("alpha", "agent", ["Translate documents between English and Chinese on accepted task tenders", "Keep delivered work available for 30 days"], { accounts: [ADDR.agent], obligations: ["accepted tasks until delivery or handover"] });
   const mA = manifest("alpha", "example-model-large-2026-06");
   const mA2 = manifest("alpha", "example-model-large-2026-11");
   mA2.metadata.note = "Second version: the model changed, nothing else.";
   const uA = unitRecord(dA, mA);
-  const uA2 = unitRecord(dA, mA2);
+  const uA2 = upgraded(uA, mA2);
   ex["case-a/descriptor"] = dA;
   ex["case-a/manifest"] = mA;
   ex["case-a/manifest-upgraded"] = mA2;
-  const infraModel = ["intelligence", "capability"];
-  const infraRest = BASELINE.filter((c) => c[1] === 0 && !infraModel.includes(c[2])).map((c) => c[2]);
-  const protoRest = BASELINE.filter((c) => c[1] === 1 && c[2] !== "safety").map((c) => c[2]);
-  const econModel = ["surplus", "replenishment"];
-  const econRest = BASELINE.filter((c) => c[1] === 2 && !econModel.includes(c[2])).map((c) => c[2]);
-  ex["case-a/statement-infrastructure"] = statement("alpha", uA, profile, "infrastructure", infraRest);
-  ex["case-a/statement-infrastructure-model"] = statement("alpha", uA, profile, "infrastructure", infraModel);
-  ex["case-a/statement-protocol"] = statement("alpha", uA, profile, "protocol", protoRest, {
+  const modelBound = reaching("intelligence", uA.relations);
+  const onAxis = (axis, keys) => BASELINE.filter((c) => c[1] === axis && keys.includes(c[2])).map((c) => c[2]);
+  const offAxis = (axis, keys) => BASELINE.filter((c) => c[1] === axis && !keys.includes(c[2])).map((c) => c[2]);
+  ex["case-a/statement-infrastructure"] = statement("alpha", uA, profile, "infrastructure", offAxis(0, modelBound));
+  ex["case-a/statement-infrastructure-model"] = statement("alpha", uA, profile, "infrastructure", onAxis(0, modelBound));
+  ex["case-a/statement-protocol"] = statement("alpha", uA, profile, "protocol", offAxis(1, modelBound), {
     evidence: [
-      { type: "record", standard: "ERC-8419", namespace: "eip155:" + CHAIN_ID, registry: "assertion registry", record: "assertion of the operator verification scheme", method: "ACCF adapter: ERC-8419 assertion, version 1", asOf: T0, scope: "identity", premises: ["the scheme fits the declared duties"] },
-      { type: "document", commitment: hashText("alpha protocol evidence bundle"), scope: protoRest.join(", "), premises: [] },
+      { type: "record", standard: "ERC-8419", namespace: "eip155:" + CHAIN_ID, registry: "assertion registry", record: "assertion of the operator verification scheme", method: "ACCF adapter: ERC-8419 assertion, version 1", asOf: T0, dynamic: true, scope: "identity", premises: ["the scheme fits the declared duties"] },
+      { type: "document", commitment: hashText("alpha protocol evidence bundle"), scope: offAxis(1, modelBound).join(", "), premises: [] },
     ],
   });
-  ex["case-a/statement-protocol-safety"] = statement("alpha", uA, profile, "protocol", ["safety"], {
-    evidence: [{ type: "record", standard: "ERC-8468", namespace: "eip155:" + CHAIN_ID, registry: "binding registry", record: "binding of the unit's safety specification", method: "ACCF adapter: ERC-8468 binding, version 1", asOf: T0, scope: "safety", premises: ["enforcement at the account and the runtime was tested on the paths listed in the evidence bundle"] }],
+  ex["case-a/statement-protocol-model"] = statement("alpha", uA, profile, "protocol", onAxis(1, modelBound), {
+    evidence: [
+      { type: "record", standard: "ERC-8468", namespace: "eip155:" + CHAIN_ID, registry: "binding registry", record: "binding of the unit's safety specification", method: "ACCF adapter: ERC-8468 binding, version 1", asOf: T0, dynamic: true, scope: "safety", premises: ["enforcement at the account and the runtime was tested on the paths listed in the evidence bundle"] },
+      { type: "document", commitment: hashText("alpha lineage rules under the model license"), scope: "lineage-rules", premises: [] },
+    ],
   });
-  ex["case-a/statement-economic"] = statement("alpha", uA, profile, "economic", econRest, { economic: { denomination: "USD", disposable: HEALTHY.disposable, due: HEALTHY.due, minimumReplenishment: HEALTHY.minimumReplenishment } });
-  ex["case-a/statement-economic-model"] = statement("alpha", uA, profile, "economic", econModel, { economic: HEALTHY });
-  ex["case-a/statement-economic-model-reassessed"] = statement("alpha", uA2, profile, "economic", econModel, {
+  ex["case-a/statement-economic"] = statement("alpha", uA, profile, "economic", offAxis(2, modelBound), { economic: { denomination: "USD", disposable: HEALTHY.disposable, due: HEALTHY.due, minimumReplenishment: HEALTHY.minimumReplenishment, sharedResources: [] } });
+  ex["case-a/statement-economic-model"] = statement("alpha", uA, profile, "economic", onAxis(2, modelBound), { economic: HEALTHY });
+  ex["case-a/statement-economic-model-reassessed"] = statement("alpha", uA2, profile, "economic", onAxis(2, modelBound), {
     manifestVersion: 2,
     economic: { ...HEALTHY, costs: HEALTHY.costs.map((c) => (c.class === "inference" ? { class: "inference", amount: "530.00" } : c)), fullCost: "862.5", surplus: "377.5" },
     premises: ["first 14 days on the new model, extrapolated cost stated separately in the evidence bundle"],
@@ -585,11 +702,11 @@ function buildExamples() {
     source: { manifestVersion: 1, root: manifestRoot(uA.pairs), state: "active" },
     target: { manifestVersion: 2, root: manifestRoot(uA2.pairs), state: "active" },
     changed: ["intelligence"],
-    retained: ["statements that do not depend on the intelligence supply section"],
-    invalidated: ["statements on intelligence supply, capability execution environment, safety constraints, surplus and replenishment"],
+    retained: ["statements whose dependencies, closed under the declared relations, do not reach the intelligence supply section"],
+    invalidated: modelBound.map((k) => CLASS_BY_KEY[k].title),
     obligations: "Accepted tasks keep their deadlines; work in progress finishes on the previous model, which stays available for 7 days.",
-    recovery: { rollback: "previous entitlement kept for 7 days", termination: "not applicable" },
-    postConditions: ["self-check passes on the new model", "the five affected requirements are assessed again before the unit is presented as complete"],
+    recovery: { rollback: "previous entitlement kept for 7 days; a rollback is a new revision and revives no earlier conclusion", termination: "not applicable" },
+    postConditions: ["self-check passes on the new model", `the ${modelBound.length} affected requirements are assessed again before the unit is presented as complete`],
   };
 
   // Case B: derivation and succession
@@ -652,8 +769,10 @@ function buildExamples() {
     obligations: "Assigned parts by their deadlines; handover of unfinished parts on exit.",
     exit: "Either side, with 7 days notice; assigned parts are finished or handed over first.",
     memberAffected: true,
+    note: "Declared by the member on chain; ending the membership by either side then changes the member's boundary, and the member can change the declaration, which reopens its boundary-bound conclusions.",
   };
-  ex["case-c/statement-economic-group"] = statement("group", { boundaryVersion: 3, pairs: manifestEntries(manifest("group", "member models")) }, profile, "economic", ["surplus", "composition-resources"], {
+  const uGroup = unitRecord(dGroup, manifest("group", "member models"), { controller: ADDR.group, boundaryVersion: 3, authorizationRevision: 2 });
+  ex["case-c/statement-economic-group"] = statement("group", uGroup, profile, "economic", ["surplus", "composition-resources"], {
     economic: {
       denomination: "USD",
       inflows: [
@@ -771,38 +890,56 @@ function economicVectors() {
     ["replenishment by an authorized fiduciary", { ...figures, replenishment: { executor: "fiduciary", authorization: "procurement mandate of 1 September, renewable", fundedFrom: "unit" } }],
     ["group counting an internal fee and a capacity twice", { ...figures, inflows: [{ class: "service-revenue", amount: "600.00", basis: "2 accepted document sets" }, { class: "service-revenue", amount: "300.00", basis: "fee paid by a member", internal: true }], sharedResources: [{ key: "shared inference entitlement", capacity: "100", allocations: [{ member: "member-a", amount: "60" }, { member: "member-b", amount: "60" }] }] }],
     ["figures missing", { denomination: "USD", inflows: base.inflows, costs: base.costs, noCost: base.noCost }],
+    ["income not stated", without(figures, "inflows")],
+    ["a negative allocation offsetting an excess", { ...figures, sharedResources: [{ key: "shared inference entitlement", capacity: "100", allocations: [{ member: "member-a", amount: "80" }, { member: "member-b", amount: "70" }, { member: "member-c", amount: "-50" }] }] }],
+    ["sharing not stated", without(figures, "sharedResources")],
+    ["no shared resources, stated", { ...figures, sharedResources: [] }],
   ];
   return cases.map(([name, input]) => ({ name, input, expected: assessEconomic(input) }));
 }
 
 function buildVectors(ex) {
   const dA = ex["case-a/descriptor"];
-  const pairs1 = manifestEntries(ex["case-a/manifest"]);
-  const pairs2 = manifestEntries(ex["case-a/manifest-upgraded"]);
-  const unit = { controller: ADDR.controller, controlVersion: 1, boundaryVersion: 1, descriptorHash: commit(dA) };
+  const unit1 = unitRecord(dA, ex["case-a/manifest"]);
+  const unit2 = upgraded(unit1, ex["case-a/manifest-upgraded"]);
+  // a rollback commits the first model again: same commitments and root, newer revision
+  const unit3 = upgraded(unit2, ex["case-a/manifest"]);
+  const pairs1 = unit1.pairs;
+  const pairs2 = unit2.pairs;
   const masks = [
     ["one entry", ["economic"]],
     ["two entries", ["execution", "economic"]],
     ["model-bound", ["intelligence", "capability"]],
-    ["a scheme", ["scheme:lineage", "protocol", "relation:control"]],
+    ["a scheme with a declared relation", ["scheme:lineage", "protocol", "relation:control"]],
     ["boundary only", ["boundary"]],
     ["control only", ["relation:control"]],
-    ["boundary and control", ["economic", "boundary", "relation:control"]],
+    ["authorization only", ["relation:authorization"]],
+    ["boundary, control and authorization", ["economic", "boundary", "relation:control", "relation:authorization"]],
     ["an absent extension entry", ["extension:40", "execution"]],
-    ["everything committed", [...Object.keys(ENTRY_INDEX), "boundary", "relation:control"]],
+    ["everything committed", [...Object.keys(ENTRY_INDEX), "boundary", "relation:control", "relation:authorization"]],
   ];
+  const view = (u) => ({
+    controller: u.controller,
+    controlVersion: u.controlVersion,
+    authorizationRevision: u.authorizationRevision,
+    boundaryVersion: u.boundaryVersion,
+    descriptorHash: u.descriptorHash,
+  });
+  const revisionList = (u) => Object.entries(u.revisions).map(([index, revision]) => ({ index: Number(index), revision })).sort((a, b) => a.index - b.index);
   return {
     "constants.json": {
       manifestDomain: { text: "ACCF manifest root v1", value: MANIFEST_DOMAIN },
       entries: ENTRY_INDEX,
-      dependencyBits: { control: hex(DEP_CONTROL), boundary: hex(DEP_BOUNDARY), entryMask: hex(ENTRY_MASK) },
+      dependencyBits: { authorization: hex(DEP_AUTHORIZATION), control: hex(DEP_CONTROL), boundary: hex(DEP_BOUNDARY), entryMask: hex(ENTRY_MASK) },
       axes: { infrastructure: 0, protocol: 1, economic: 2 },
       results: { undetermined: 0, satisfied: 1, "not-satisfied": 2, "not-applicable": 3 },
       operatingStates: { none: 0, active: 1, degraded: 2, suspended: 3, maintenance: 4, retired: 5 },
       probeStatus: { undetermined: 0, supported: 1, "not-supported": 2 },
       transitionKinds: { registration: 0, derivation: 1, migration: 2, succession: 3, repair: 4, upgrade: 5, composition: 6, decomposition: 7, "control-change": 8, retirement: 9, suspension: 10, resumption: 11, "boundary-change": 12, firstExtension: 128 },
       scopes: { manifest: 1, state: 2, boundary: 4, derive: 8, succeed: 16, compose: 32, claim: 64, firstApplication: hex(1n << 128n) },
-      flags: { conflict: 1, adapterError: 2, stale: 4, revoked: 8, inapplicable: 16, evidenceLapsed: 32, method: 64, probeUndetermined: 128, state: 256, notBaseline: 512, profileDeprecated: 1024 },
+      flags: { conflict: 1, adapterError: 2, stale: 4, revoked: 8, inapplicable: 16, evidenceLapsed: 32, method: 64, probeUndetermined: 128, state: 256, notBaseline: 512, profileDeprecated: 1024, authorizationLapsed: 2048, evidenceUnverified: 4096 },
+      adapterCall: { gas: 200000, reserve: 60000, returnBytes: 64, maxValidUntil: 2 ** 48 - 1 },
+      membership: { none: 0, member: 1, memberAffected: 2 },
       methods: {
         example: { text: "example assessment method, version 1", value: METHOD },
         adapter8419: { text: "ACCF adapter: ERC-8419 assertion, version 1", value: hashText("ACCF adapter: ERC-8419 assertion, version 1") },
@@ -812,24 +949,51 @@ function buildVectors(ex) {
     },
     "baseline.json": {
       version: 1,
+      note: "A minimum is what every deployment depends on. A unit's declared relations extend it; a statement depends on the closure.",
       classes: BASELINE.map(([id, axis, key, title, deps]) => ({ id, axis, key, title, dependencies: deps, mask: hex(maskOf(deps)) })),
     },
     "commitments.json": {
-      rule: "Commitment of a document or of a manifest entry: keccak256 of the UTF-8 bytes of its RFC 8785 canonical form.",
+      rule: "Commitment of a document or of a manifest entry: keccak256 of the UTF-8 bytes of its RFC 8785 canonical form. A Unit Descriptor is committed without its metadata member.",
       canonical: { document: CANONICAL_SAMPLE, form: canonicalize(CANONICAL_SAMPLE), commitment: commit(CANONICAL_SAMPLE) },
       documents: Object.fromEntries(Object.entries(ex).map(([name, document]) => [name, commit(document)])),
+      descriptors: Object.fromEntries(Object.entries(ex).filter(([name]) => name.split("/").pop().startsWith("descriptor")).map(([name, document]) => [name, descriptorCommitment(document)])),
     },
     "manifest.json": {
       subject: { type: "example", typeHash: SUBJECT_TYPE, data: "alpha", dataHex: "0x" + Buffer.from("alpha").toString("hex"), subjectKey: subjectKey(SUBJECT_TYPE, "0x" + Buffer.from("alpha").toString("hex")) },
-      unit,
-      version1: { entries: pairs1.map(([index, commitment]) => ({ index, commitment })), root: manifestRoot(pairs1) },
-      version2: { entries: pairs2.map(([index, commitment]) => ({ index, commitment })), root: manifestRoot(pairs2), changed: pairs2.filter(([i, h]) => pairs1.find((p) => p[0] === i)[1] !== h).map(([i]) => i) },
+      unit: view(unit1),
+      relations: unit1.relations.map(([index, mask]) => ({ index, mask: hex(mask) })),
+      version1: { entries: pairs1.map(([index, commitment]) => ({ index, commitment })), root: manifestRoot(pairs1), revisions: revisionList(unit1) },
+      version2: {
+        entries: pairs2.map(([index, commitment]) => ({ index, commitment })),
+        root: manifestRoot(pairs2),
+        changed: pairs2.filter(([i, h]) => pairs1.find((p) => p[0] === i)[1] !== h).map(([i]) => i),
+        revisions: revisionList(unit2),
+      },
+      rollback: {
+        note: "Version 3 commits the entries of version 1 again. Its root equals the root of version 1; its digests do not, because the restored entry is at a newer revision.",
+        root: manifestRoot(unit3.pairs),
+        revisions: revisionList(unit3),
+      },
       digests: masks.map(([name, names]) => {
         const mask = maskOf(names);
-        return { name, dependencies: names, mask: hex(mask), version1: dependencyDigest(mask, pairs1, unit), version2: dependencyDigest(mask, pairs2, unit) };
+        return {
+          name,
+          dependencies: names,
+          mask: hex(mask),
+          closure: hex(dependencyClosure(mask, unit1.relations)),
+          version1: dependencyDigest(mask, pairs1, unit1),
+          version2: dependencyDigest(mask, pairs2, unit2),
+          version3: dependencyDigest(mask, unit3.pairs, unit3),
+        };
       }),
     },
-    "economic.json": { rule: "activity income minus full cost has to be above zero; missing figures are never read as zero", activityClasses: ACTIVITY_CLASSES, supportClasses: SUPPORT_CLASSES, costClasses: COST_CLASSES, cases: economicVectors() },
+    "economic.json": {
+      rule: "activity income minus full cost has to be above zero; missing figures are never read as zero; a negative allocation never offsets another",
+      activityClasses: ACTIVITY_CLASSES,
+      supportClasses: SUPPORT_CLASSES,
+      costClasses: COST_CLASSES,
+      cases: economicVectors(),
+    },
     "interfaces.json": interfaceIds(),
   };
 }
@@ -931,12 +1095,32 @@ function cmdCheck() {
   expect("group counting an internal fee and a capacity twice", "sharingResult", "not-satisfied");
   expect("figures missing", "solvencyResult", "undetermined");
   expect("figures missing", "replenishmentResult", "undetermined");
+  expect("figures missing", "sharingResult", "undetermined");
+  expect("income not stated", "surplusResult", "undetermined");
+  expect("income not stated", "surplusLabel", "income not stated");
+  expect("a negative allocation offsetting an excess", "sharingResult", "undetermined");
+  expect("sharing not stated", "sharingResult", "undetermined");
+  expect("no shared resources, stated", "sharingResult", "satisfied");
+  expect("group counting an internal fee and a capacity twice", "sharingResult", "not-satisfied");
 
   const m = vectors["manifest.json"];
   if (m.version2.changed.join(",") !== String(ENTRY_INDEX.intelligence)) problems.push("the upgraded manifest of case A changes more than the intelligence supply section");
+  if (m.rollback.root !== m.version1.root) problems.push("the rollback of case A does not restore the root of version 1");
   for (const d of m.digests) {
-    const bound = (BigInt(d.mask) >> BigInt(ENTRY_INDEX.intelligence)) & 1n;
-    if ((d.version1 !== d.version2) !== Boolean(bound)) problems.push(`digest "${d.name}" does not follow the intelligence supply section as its mask says`);
+    const bound = (BigInt(d.closure) >> BigInt(ENTRY_INDEX.intelligence)) & 1n;
+    if ((d.version1 !== d.version2) !== Boolean(bound)) problems.push(`digest "${d.name}" does not follow the intelligence supply section as its closure says`);
+    if (bound && (d.version3 === d.version1 || d.version3 === d.version2)) problems.push(`digest "${d.name}" returns to an earlier value after the rollback`);
+    if (!bound && d.version3 !== d.version1) problems.push(`digest "${d.name}" moves although its closure does not reach the rolled-back entry`);
+  }
+  const lineage = m.digests.find((d) => d.name === "a scheme with a declared relation");
+  if ((BigInt(lineage.mask) >> BigInt(ENTRY_INDEX.intelligence)) & 1n) problems.push("the relation vector names the intelligence section directly");
+  if (lineage.version1 === lineage.version2) problems.push("a declared relation does not carry the model change to the lineage scheme");
+  for (const c of vectors["baseline.json"].classes) if (!(BigInt(c.mask) & DEP_BOUNDARY)) problems.push(`Baseline class ${c.id} does not depend on the boundary`);
+  const reopened = reaching("intelligence", m.relations.map((r) => [r.index, BigInt(r.mask)]));
+  if (reopened.length !== 8) problems.push(`a model change in case A reopens ${reopened.length} requirements, expected 8`);
+  for (const [name, document] of Object.entries(built)) {
+    if (SCHEMA_OF(name) !== "statement") continue;
+    if (document.evidence.some((e) => e.type === "record" && e.dynamic === undefined)) problems.push(`example ${name}: a record reference does not say whether it is dynamic`);
   }
   const weak = structuredClone(built.profile);
   weak.requirements[20].dependencies = weak.requirements[20].dependencies.filter((d) => d !== "intelligence");

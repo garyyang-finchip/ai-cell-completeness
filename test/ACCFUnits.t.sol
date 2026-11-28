@@ -23,7 +23,6 @@ contract ACCFUnitsTest is ACCFBase {
         T.Unit memory u = units.unitOf(unit);
         assertEq(u.controller, controller);
         assertEq(u.subjectKey, keccak256(abi.encode(keccak256("example"), bytes("alpha"))));
-        assertEq(u.subjectKey, units.subjectKeyOf(keccak256("example"), bytes("alpha")));
         assertEq(uint8(u.state), uint8(T.OperatingState.Active));
         assertEq(u.boundaryVersion, 1);
         assertEq(u.controlVersion, 1);
@@ -35,16 +34,18 @@ contract ACCFUnitsTest is ACCFBase {
         assertTrue(units.exists(unit));
         assertFalse(units.exists(keccak256("none")));
 
-        (uint8[] memory entries, bytes32[] memory hashes) = units.entriesOf(unit);
-        assertEq(entries.length, 12);
-        assertEq(u.manifestRoot, units.computeRoot(entries, hashes));
+        assertEq(u.manifestRoot, _rootOf(unit));
         assertEq(units.entryOf(unit, T.SEC_ECONOMIC), _entryHash("alpha", T.SEC_ECONOMIC, 1));
+        assertEq(units.revisionOf(unit, T.SEC_ECONOMIC), 1);
+        assertEq(units.revisionOf(unit, 40), 0);
+        assertEq(u.authorizationRevision, 0);
+        assertEq(u.authorizationExpiry, 0);
 
         assertEq(units.transitionCount(unit), 1);
         T.Transition memory t = units.transitionOf(units.transitionAt(unit, 0));
         assertEq(t.kind, T.KIND_REGISTRATION);
         assertEq(t.actor, controller);
-        assertEq(t.changed, ENTRIES_ALL | T.DEP_BOUNDARY | T.DEP_CONTROL);
+        assertEq(t.changed, ENTRIES_ALL | T.DEP_BOUNDARY | T.DEP_CONTROL | T.DEP_AUTHORIZATION);
     }
 
     function test_register_refuses_incomplete_input() public {
@@ -96,9 +97,8 @@ contract ACCFUnitsTest is ACCFBase {
         }
         bytes32 beta = units.register(input);
         assertEq(units.unitOf(beta).entries, (1 << 0) | (1 << 7) | (uint256(1) << 40));
-        (uint8[] memory entries,) = units.entriesOf(beta);
-        assertEq(entries.length, 3);
-        assertEq(entries[2], 40);
+        assertEq(units.entryOf(beta, 40), keccak256(abi.encode("beta", uint256(2))));
+        assertEq(units.unitOf(beta).manifestRoot, _rootOf(beta));
     }
 
     function test_entry_removed_by_zero_commitment() public {
@@ -109,24 +109,45 @@ contract ACCFUnitsTest is ACCFBase {
         vm.prank(controller);
         units.transition(unit, input);
         assertEq(units.unitOf(unit).entries, ENTRIES_ALL & ~(uint256(1) << T.SCH_COMPOSITION));
-        (uint8[] memory entries, bytes32[] memory hashes) = units.entriesOf(unit);
-        assertEq(entries.length, 11);
-        assertEq(units.unitOf(unit).manifestRoot, units.computeRoot(entries, hashes));
+        assertEq(units.unitOf(unit).manifestRoot, _rootOf(unit));
     }
 
-    function test_computeRoot_refuses_malformed_input() public {
-        uint8[] memory entries = new uint8[](2);
-        bytes32[] memory hashes = new bytes32[](2);
-        entries[0] = 1;
-        entries[1] = 1;
-        hashes[0] = keccak256("a");
-        hashes[1] = keccak256("b");
+    function test_relations_close_dependencies() public {
+        // the lineage scheme declares that it depends on the intelligence supply (the model's licence)
+        uint256 lineage = uint256(1) << T.SCH_LINEAGE;
+        uint256 model = uint256(1) << T.SEC_INTELLIGENCE;
+        bytes32 before = units.dependencyDigest(unit, lineage);
+        T.TransitionInput memory input = _transitionInput(T.KIND_UPGRADE);
+        input.relationEntries = new uint8[](1);
+        input.relationMasks = new uint256[](1);
+        input.relationEntries[0] = T.SCH_LINEAGE;
+        input.relationMasks[0] = model | T.DEP_AUTHORIZATION;
+        vm.prank(controller);
+        units.transition(unit, input);
+        assertEq(units.relationOf(unit, T.SCH_LINEAGE), model | T.DEP_AUTHORIZATION);
+        assertEq(units.dependencyClosure(unit, lineage), lineage | model | T.DEP_AUTHORIZATION);
+        // declaring a relation changes the entry, so what depended on it is assessed again
+        assertTrue(units.dependencyDigest(unit, lineage) != before);
+        // and a change of the model now reaches statements that name only the scheme
+        bytes32 related = units.dependencyDigest(unit, lineage);
+        _upgrade(controller, unit, "alpha", T.SEC_INTELLIGENCE, 2);
+        assertTrue(units.dependencyDigest(unit, lineage) != related);
+
+        // relations are closed transitively
+        input.relationEntries[0] = T.SEC_INTELLIGENCE;
+        input.relationMasks[0] = uint256(1) << T.SEC_EXECUTION;
+        vm.prank(controller);
+        units.transition(unit, input);
+        assertEq(
+            units.dependencyClosure(unit, lineage),
+            lineage | model | (uint256(1) << T.SEC_EXECUTION) | T.DEP_AUTHORIZATION
+        );
+
+        // relations name valid dependency bits only, in ascending order
+        input.relationMasks[0] = uint256(1) << 245;
         vm.expectRevert(ACCFErrors.InvalidEntries.selector);
-        units.computeRoot(entries, hashes);
-        entries[1] = 2;
-        hashes[1] = bytes32(0);
-        vm.expectRevert(ACCFErrors.InvalidEntries.selector);
-        units.computeRoot(entries, hashes);
+        vm.prank(controller);
+        units.transition(unit, input);
     }
 
     // ---------------------------------------------------------------------
@@ -139,10 +160,32 @@ contract ACCFUnitsTest is ACCFBase {
         _upgrade(controller, unit, "alpha", T.SEC_INTELLIGENCE, 2);
         assertEq(units.dependencyDigest(unit, mask), before);
         _upgrade(controller, unit, "alpha", T.SEC_ECONOMIC, 2);
-        assertTrue(units.dependencyDigest(unit, mask) != before);
-        // restoring the committed value restores the digest
+        bytes32 upgraded = units.dependencyDigest(unit, mask);
+        assertTrue(upgraded != before);
+        // restoring the earlier commitment is a new state: the revision moved on, so the digest of the
+        // configuration before the upgrade does not come back
         _upgrade(controller, unit, "alpha", T.SEC_ECONOMIC, 1);
-        assertEq(units.dependencyDigest(unit, mask), before);
+        assertEq(units.entryOf(unit, T.SEC_ECONOMIC), _entryHash("alpha", T.SEC_ECONOMIC, 1));
+        assertEq(units.revisionOf(unit, T.SEC_ECONOMIC), 3);
+        assertTrue(units.dependencyDigest(unit, mask) != before);
+        assertTrue(units.dependencyDigest(unit, mask) != upgraded);
+    }
+
+    function test_repair_reconfirms_without_changing() public {
+        uint256 state = uint256(1) << T.SEC_STATE;
+        bytes32 before = units.dependencyDigest(unit, state);
+        bytes32 root = units.unitOf(unit).manifestRoot;
+        T.TransitionInput memory input = _transitionInput(T.KIND_REPAIR);
+        input.entries = new uint8[](1);
+        input.entryHashes = new bytes32[](1);
+        input.entries[0] = T.SEC_STATE;
+        input.entryHashes[0] = _entryHash("alpha", T.SEC_STATE, 1);
+        vm.prank(controller);
+        bytes32 id = units.transition(unit, input);
+        // the committed configuration is the same; its continuity is not
+        assertEq(units.unitOf(unit).manifestRoot, root);
+        assertEq(units.transitionOf(id).changed, state);
+        assertTrue(units.dependencyDigest(unit, state) != before);
     }
 
     function test_digest_follows_boundary_and_control() public {
@@ -165,6 +208,49 @@ contract ACCFUnitsTest is ACCFBase {
         units.acceptControl(unit, bytes32(0), "");
         assertEq(units.dependencyDigest(unit, entry), plain);
         assertTrue(units.dependencyDigest(unit, entry | T.DEP_CONTROL) != controlled);
+    }
+
+    function test_authorization_configuration_is_a_dependency_of_its_own() public {
+        uint256 controlOnly = T.DEP_CONTROL;
+        uint256 authorization = T.DEP_AUTHORIZATION;
+        bytes32 c0 = units.dependencyDigest(unit, controlOnly);
+        bytes32 a0 = units.dependencyDigest(unit, authorization);
+
+        // a new recovery authority and a new operator grant change who can act, not who controls
+        vm.prank(controller);
+        units.setRecovery(unit, makeAddr("recovery"));
+        bytes32 a1 = units.dependencyDigest(unit, authorization);
+        assertTrue(a1 != a0);
+        vm.prank(controller);
+        units.setOperator(unit, makeAddr("agent"), T.SCOPE_DERIVE, T0 + 20 * DAY);
+        bytes32 a2 = units.dependencyDigest(unit, authorization);
+        assertTrue(a2 != a1);
+        vm.prank(controller);
+        units.approveAccount(unit, makeAddr("account"), true);
+        vm.prank(controller);
+        units.setDerivationAllowance(unit, T.DerivationAllowance(true, 0, 0, 0, 0));
+        assertTrue(units.dependencyDigest(unit, authorization) != a2);
+        assertEq(units.dependencyDigest(unit, controlOnly), c0);
+
+        T.Unit memory u = units.unitOf(unit);
+        assertEq(u.authorizationRevision, 4);
+        // the earliest expiry of a grant made under this control version
+        assertEq(u.authorizationExpiry, T0 + 20 * DAY);
+        vm.prank(controller);
+        units.setOperator(unit, makeAddr("agent 2"), T.SCOPE_STATE, T0 + 5 * DAY);
+        assertEq(units.unitOf(unit).authorizationExpiry, T0 + 5 * DAY);
+        vm.prank(controller);
+        units.setOperator(unit, makeAddr("agent 3"), T.SCOPE_STATE, T0 + 50 * DAY);
+        assertEq(units.unitOf(unit).authorizationExpiry, T0 + 5 * DAY);
+
+        // a control change ends every grant and starts the expiry over
+        address next = makeAddr("next controller");
+        vm.prank(controller);
+        units.proposeControl(unit, next, keccak256("handover"), "", T0 + DAY);
+        vm.prank(next);
+        units.acceptControl(unit, bytes32(0), "");
+        assertEq(units.unitOf(unit).authorizationExpiry, 0);
+        assertTrue(units.dependencyDigest(unit, controlOnly) != c0);
     }
 
     function test_digest_refuses_reserved_bits() public {
@@ -380,11 +466,53 @@ contract ACCFUnitsTest is ACCFBase {
 
         vm.warp(T0 + 10 * DAY + 1);
         assertFalse(units.isAuthorized(unit, guardian, T.SCOPE_STATE));
+        assertTrue(units.unitOf(unit).authorizationExpiry < block.timestamp);
         input = _transitionInput(T.KIND_RESUMPTION);
         input.state = T.OperatingState.Active;
         vm.expectRevert(abi.encodeWithSelector(ACCFErrors.NotAuthorized.selector, unit, guardian));
         vm.prank(guardian);
         units.transition(unit, input);
+    }
+
+    function test_transition_needs_the_scope_of_every_change() public {
+        address maintainer = makeAddr("maintainer");
+        vm.prank(controller);
+        units.setOperator(unit, maintainer, T.SCOPE_MANIFEST, T0 + 10 * DAY);
+        _setState(controller, unit, T.KIND_SUSPENSION, T.OperatingState.Suspended);
+
+        // a repair that also returns the unit to operation needs the state scope
+        T.TransitionInput memory input = _transitionInput(T.KIND_REPAIR);
+        input.state = T.OperatingState.Active;
+        vm.expectRevert(abi.encodeWithSelector(ACCFErrors.NotAuthorized.selector, unit, maintainer));
+        vm.prank(maintainer);
+        units.transition(unit, input);
+
+        // an upgrade that also moves the boundary needs the boundary scope
+        input = _transitionInput(T.KIND_UPGRADE);
+        input.entries = new uint8[](1);
+        input.entryHashes = new bytes32[](1);
+        input.entries[0] = T.SEC_CAPABILITY;
+        input.entryHashes[0] = _entryHash("alpha", T.SEC_CAPABILITY, 2);
+        input.descriptorHash = keccak256("wider duties");
+        vm.expectRevert(abi.encodeWithSelector(ACCFErrors.NotAuthorized.selector, unit, maintainer));
+        vm.prank(maintainer);
+        units.transition(unit, input);
+
+        // without those changes the maintainer can do its part
+        input.descriptorHash = bytes32(0);
+        vm.prank(maintainer);
+        units.transition(unit, input);
+        assertEq(uint8(units.unitOf(unit).state), uint8(T.OperatingState.Suspended));
+        assertEq(units.unitOf(unit).boundaryVersion, 1);
+
+        // with the state scope as well, a repair can return the unit to operation
+        vm.prank(controller);
+        units.setOperator(unit, maintainer, T.SCOPE_MANIFEST | T.SCOPE_STATE, T0 + 10 * DAY);
+        input = _transitionInput(T.KIND_REPAIR);
+        input.state = T.OperatingState.Active;
+        vm.prank(maintainer);
+        units.transition(unit, input);
+        assertEq(uint8(units.unitOf(unit).state), uint8(T.OperatingState.Active));
     }
 
     function test_control_change_is_two_step_and_ends_grants() public {
@@ -416,7 +544,7 @@ contract ACCFUnitsTest is ACCFBase {
         assertEq(u.boundaryVersion, 1);
         T.Transition memory t = units.transitionOf(id);
         assertEq(t.kind, T.KIND_CONTROL_CHANGE);
-        assertEq(t.changed, T.DEP_CONTROL);
+        assertEq(t.changed, T.DEP_CONTROL | T.DEP_AUTHORIZATION);
         assertEq(t.detailsHash, keccak256("handover"));
 
         // grants of the previous control relation ended with it
@@ -434,7 +562,7 @@ contract ACCFUnitsTest is ACCFBase {
         vm.prank(next);
         bytes32 id = units.acceptControl(unit, keccak256("descriptor 2"), "ipfs://descriptor-2");
         assertEq(units.unitOf(unit).boundaryVersion, 2);
-        assertEq(units.transitionOf(id).changed, T.DEP_CONTROL | T.DEP_BOUNDARY);
+        assertEq(units.transitionOf(id).changed, T.DEP_CONTROL | T.DEP_AUTHORIZATION | T.DEP_BOUNDARY);
     }
 
     function test_control_proposal_expires_and_can_be_cancelled() public {
@@ -534,6 +662,26 @@ contract ACCFUnitsTest is ACCFBase {
         vm.prank(account);
         units.claimAccount(other);
         assertTrue(units.isAccountOf(other, account));
+    }
+
+    function test_unused_approval_ends_with_the_control_relation() public {
+        address account = makeAddr("account");
+        vm.prank(controller);
+        units.approveAccount(unit, account, true);
+        address next = makeAddr("next controller");
+        vm.prank(controller);
+        units.proposeControl(unit, next, keccak256("handover"), "", T0 + DAY);
+        vm.prank(next);
+        units.acceptControl(unit, bytes32(0), "");
+        // the approval was given by the previous control relation
+        vm.expectRevert(abi.encodeWithSelector(ACCFErrors.AccountNotApproved.selector, unit, account));
+        vm.prank(account);
+        units.claimAccount(unit);
+        vm.prank(next);
+        units.approveAccount(unit, account, true);
+        vm.prank(account);
+        units.claimAccount(unit);
+        assertTrue(units.isAccountOf(unit, account));
     }
 
     function test_resource_claims() public {
@@ -736,15 +884,46 @@ contract ACCFUnitsTest is ACCFBase {
         vm.prank(stranger);
         units.proposeMembership(group, unit, true, false, keccak256("terms"), "", T0 + DAY);
 
-        // the group ends the membership; it cannot declare for the member
+        (bool member, bool affected) = units.membershipOf(group, unit);
+        assertTrue(member);
+        assertTrue(affected);
+
+        // the group ends the membership: the member's declaration is kept with the membership and applies
         vm.prank(stranger);
-        units.endMembership(group, unit, true, true, keccak256("removal"), "");
-        assertEq(units.unitOf(unit).boundaryVersion, 2);
+        units.endMembership(group, unit, true, false, keccak256("removal"), "");
+        assertEq(units.unitOf(unit).boundaryVersion, 3);
         assertEq(units.unitOf(unit).groupCount, 0);
+        (member, affected) = units.membershipOf(group, unit);
+        assertFalse(member);
         assertEq(units.unitOf(group).memberCount, 0);
         vm.expectRevert(abi.encodeWithSelector(ACCFErrors.NotMember.selector, group, unit));
         vm.prank(stranger);
         units.endMembership(group, unit, true, false, keccak256("removal"), "");
+    }
+
+    function test_membership_dependency_is_updated_by_the_member() public {
+        bytes32 group = _registerRanked(stranger, "group", 1);
+        vm.prank(controller);
+        bytes32 proposal = units.proposeMembership(group, unit, false, false, keccak256("terms"), "", T0 + DAY);
+        vm.prank(stranger);
+        units.acceptMembership(proposal, false);
+        assertEq(units.unitOf(unit).boundaryVersion, 1);
+
+        // the group cannot declare for the member
+        vm.expectRevert(abi.encodeWithSelector(ACCFErrors.NotAuthorized.selector, unit, stranger));
+        vm.prank(stranger);
+        units.setMembershipDependency(group, unit, true, keccak256("dependency"), "");
+
+        // the member later comes to rely on the group's capacity and says so
+        vm.prank(controller);
+        units.setMembershipDependency(group, unit, true, keccak256("dependency"), "ipfs://dependency");
+        assertEq(units.unitOf(unit).boundaryVersion, 2);
+        (, bool affected) = units.membershipOf(group, unit);
+        assertTrue(affected);
+        // a removal by the group now reaches the member
+        vm.prank(stranger);
+        units.endMembership(group, unit, true, false, keccak256("removal"), "");
+        assertEq(units.unitOf(unit).boundaryVersion, 3);
     }
 
     function test_interface_support() public view {

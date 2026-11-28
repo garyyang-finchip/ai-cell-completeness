@@ -50,6 +50,28 @@ contract OutOfRangeAdapter {
     }
 }
 
+contract FarFutureAdapter {
+    function probe(address, bytes32, address, bytes32, bytes32) external pure returns (uint256, uint256) {
+        return (1, uint256(type(uint48).max) + 1);
+    }
+}
+
+contract GasBurningAdapter {
+    function probe(address, bytes32, address, bytes32, bytes32) external view returns (uint256, uint256) {
+        uint256 x;
+        while (gasleft() > 0) {
+            x = uint256(keccak256(abi.encode(x)));
+        }
+        return (1, x);
+    }
+}
+
+contract LongAnswerAdapter {
+    function probe(address, bytes32, address, bytes32, bytes32) external pure returns (bytes memory) {
+        return new bytes(100_000);
+    }
+}
+
 /// @notice The three reference adapters against the reference registries of the ERCs they read, taken
 ///         unchanged from the ERCs repository, and the handling of adapter failures.
 contract ACCFAdaptersTest is ACCFBase {
@@ -140,7 +162,16 @@ contract ACCFAdaptersTest is ACCFBase {
         returns (T.EvidenceRef[] memory refs)
     {
         refs = new T.EvidenceRef[](1);
-        refs[0] = T.EvidenceRef(adapter, source, recordId, commitment);
+        refs[0] = T.EvidenceRef(adapter, source, recordId, commitment, true);
+    }
+
+    function _staticRef(address adapter, address source, bytes32 recordId, bytes32 commitment)
+        internal
+        pure
+        returns (T.EvidenceRef[] memory refs)
+    {
+        refs = _ref(adapter, source, recordId, commitment);
+        refs[0].dynamic = false;
     }
 
     /// @dev The unit assessed in full, with one statement carrying the given reference.
@@ -186,9 +217,27 @@ contract ACCFAdaptersTest is ACCFBase {
         (bool applicable, uint32 flags) = statements.applicability(id, true);
         assertFalse(applicable);
         assertEq(flags, T.FLAG_EVIDENCE_LAPSED);
-        // without reading the reference the statement looks unchanged, which is why the policy says which it wants
-        (applicable,) = statements.applicability(id, false);
+        // without reading it, a dynamic reference leaves a snapshot: the statement keeps its result, the view
+        // says the reference was not verified, and the unit is not reported cell-complete on that basis
+        (applicable, flags) = statements.applicability(id, false);
         assertTrue(applicable);
+        assertEq(flags, T.FLAG_EVIDENCE_UNVERIFIED);
+        e = statements.evaluate(unit, policyId);
+        _assertResult(e.overall, T.Result.Satisfied);
+        assertEq(e.flags, T.FLAG_EVIDENCE_UNVERIFIED);
+        assertFalse(e.cellComplete);
+    }
+
+    function test_static_reference_does_not_need_reading() public {
+        // a reference that records what was examined at issuance, not a condition that has to keep holding
+        bytes32 assertion = _attest(bytes("alpha"), 0);
+        _assessWith(T.AXIS_PROTOCOL, uint256(1) << 10, _staticRef(address(adapter8419), address(kya), assertion, schemeId));
+        assertTrue(statements.isCellComplete(unit, policyId));
+        assertTrue(statements.isCellComplete(unit, livePolicy));
+        // read live, a static reference is still checked
+        vm.prank(issuer);
+        kya.revoke(assertion, 1);
+        assertFalse(statements.isCellComplete(unit, livePolicy));
         assertTrue(statements.isCellComplete(unit, policyId));
     }
 
@@ -353,6 +402,50 @@ contract ACCFAdaptersTest is ACCFBase {
         }
     }
 
+    function test_adapter_cannot_exhaust_or_flood_the_evaluation() public {
+        address[3] memory hostile =
+            [address(new GasBurningAdapter()), address(new LongAnswerAdapter()), address(new FarFutureAdapter())];
+        for (uint256 i = 0; i < hostile.length; ++i) {
+            bytes32 fresh = _register(controller, string(abi.encodePacked("hostile-", vm.toString(i))));
+            _assessAll(assessor, fresh);
+            // the eight references a statement may carry, all pointing at the hostile adapter
+            T.StatementInput memory s = _statement(fresh, T.AXIS_PROTOCOL, uint256(1) << 10, T.Result.Satisfied);
+            s.refs = new T.EvidenceRef[](8);
+            for (uint256 j = 0; j < 8; ++j) {
+                s.refs[j] = T.EvidenceRef(hostile[i], address(kya), bytes32(j), bytes32(0), true);
+            }
+            vm.prank(assessor);
+            statements.issue(s);
+            // the evaluation completes within an ordinary call budget and reports the adapter error
+            T.Evaluation memory e = statements.evaluate{gas: 30_000_000}(fresh, livePolicy);
+            assertEq(e.flags, T.FLAG_ADAPTER_ERROR);
+            _assertResult(e.axes[1], T.Result.Undetermined);
+            assertFalse(e.cellComplete);
+        }
+    }
+
+    function test_result_does_not_depend_on_the_callers_gas() public {
+        bytes32 assertion = _attest(bytes("alpha"), 0);
+        _assessAll(assessor, unit);
+        _assessWith(T.AXIS_PROTOCOL, uint256(1) << 10, _ref(address(adapter8419), address(kya), assertion, schemeId));
+        T.Evaluation memory full = statements.evaluate(unit, livePolicy);
+        assertTrue(full.cellComplete);
+        // with too little gas to give the adapter its allowance, the evaluation stops instead of reporting
+        // an adapter error that the caller produced
+        bytes memory call = abi.encodeCall(statements.evaluate, (unit, livePolicy));
+        for (uint256 budget = 150_000; budget <= 600_000; budget += 50_000) {
+            (bool ok, bytes memory out) = address(statements).staticcall{gas: budget}(call);
+            if (ok) {
+                T.Evaluation memory e = abi.decode(out, (T.Evaluation));
+                assertEq(e.flags, full.flags);
+                assertEq(e.cellComplete, full.cellComplete);
+                assertEq(e.receipt, full.receipt);
+            }
+        }
+        (bool short,) = address(statements).staticcall{gas: 200_000}(call);
+        assertFalse(short);
+    }
+
     function test_adapter_that_cannot_determine() public {
         FixedAdapter undetermined = new FixedAdapter(T.ProbeStatus.Undetermined);
         _assessWith(T.AXIS_PROTOCOL, uint256(1) << 10, _ref(address(undetermined), address(kya), keccak256("record"), bytes32(0)));
@@ -367,8 +460,8 @@ contract ACCFAdaptersTest is ACCFBase {
         _assessAll(assessor, unit);
         T.StatementInput memory s = _statement(unit, T.AXIS_PROTOCOL, PROTO, T.Result.Satisfied);
         s.refs = new T.EvidenceRef[](2);
-        s.refs[0] = T.EvidenceRef(address(adapter8419), address(kya), assertion, schemeId);
-        s.refs[1] = T.EvidenceRef(address(adapter8468), address(bindings), binding, ASF_SUBJECT);
+        s.refs[0] = T.EvidenceRef(address(adapter8419), address(kya), assertion, schemeId, true);
+        s.refs[1] = T.EvidenceRef(address(adapter8468), address(bindings), binding, ASF_SUBJECT, true);
         vm.prank(assessor);
         statements.issue(s);
         assertTrue(statements.isCellComplete(unit, livePolicy));

@@ -120,6 +120,26 @@ abstract contract ACCFBase is Test {
         input.detailsURI = "ipfs://registration";
     }
 
+    /// @dev Manifest root recomputed from the registry's entries, as an independent implementation would.
+    function _rootOf(bytes32 unitId) internal view returns (bytes32) {
+        uint256 bitmap = units.unitOf(unitId).entries;
+        uint256 count;
+        for (uint256 m = bitmap; m != 0; m >>= 1) {
+            count += m & 1;
+        }
+        uint8[] memory entries = new uint8[](count);
+        bytes32[] memory hashes = new bytes32[](count);
+        uint256 k;
+        for (uint256 i = 0; i < 240; ++i) {
+            if ((bitmap >> i) & 1 == 1) {
+                entries[k] = uint8(i);
+                hashes[k] = units.entryOf(unitId, uint8(i));
+                ++k;
+            }
+        }
+        return keccak256(abi.encode(T.MANIFEST_DOMAIN, entries, hashes));
+    }
+
     function _register(address ctrl, string memory name) internal returns (bytes32 unitId) {
         vm.prank(ctrl);
         unitId = units.register(_unitInput(name));
@@ -185,12 +205,19 @@ abstract contract ACCFBase is Test {
         s.result = result;
         s.coverage = coverage;
         s.dependencies = _dependencies(coverage);
+        s.expectedDigest = units.dependencyDigest(unitId, s.dependencies);
         s.methodId = METHOD;
         s.observedFrom = from;
         s.observedTo = uint48(block.timestamp);
         s.validUntil = uint48(block.timestamp) + 90 * DAY;
         s.evidenceHash = keccak256(abi.encode(unitId, axis, coverage, result, block.timestamp));
         s.evidenceURI = "ipfs://statement";
+    }
+
+    /// @dev Points a prepared statement at other dependencies and at their current digest.
+    function _depend(T.StatementInput memory s, uint256 dependencies) internal view {
+        s.dependencies = dependencies;
+        s.expectedDigest = units.dependencyDigest(s.unitId, dependencies);
     }
 
     function _issue(address a, bytes32 unitId, uint8 axis, uint256 coverage, T.Result result) internal returns (bytes32) {

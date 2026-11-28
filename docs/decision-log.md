@@ -1,6 +1,6 @@
 # Decision log
 
-Decisions taken before the first package, and the defaults the first package had to choose where the decisions left room. The second list is what a reviewer should look at first.
+Decisions taken before the first package, the defaults the first package had to choose where the decisions left room, and the review rulings on those defaults that version 0.1.1 applies.
 
 ## Decided
 
@@ -30,7 +30,7 @@ Decisions taken before the first package, and the defaults the first package had
 | A | The manifest has four scheme entries (indices 8 to 11) besides the eight sections | Section 4.3 | The common scheme reference of decision 11 needs something every part of a capability can depend on; an entry makes the three statements of a capability be about one scheme in one version through the ordinary dependency digest |
 | B | Twenty-seven Baseline classes: 10, 9 and 8 per axis, the last four of each being the capability parts | Section 5.2 | Decision 13 fixes the content; the split into classes and the numbering are this package's |
 | C | The minimum dependency mask of each class | Section 5.2 | Decision 3 asks for minimums fixed by rule. The masks are a first proposal; each is a claim about what an assessment of the class cannot ignore |
-| D | Entries are compared by commitment, boundary and control by version | Section 4.5 | A rollback then restores what was stated about the restored configuration; a boundary or control relation never returns to an earlier one |
+| D | Entries are compared by commitment, boundary and control by version | Section 4.5 | A rollback then restores what was stated about the restored configuration; a boundary or control relation never returns to an earlier one. Revised in 0.1.1, see below |
 | E | A statement has four results, the derived view three | Sections 8.1, 9.2 | "Not applicable" is needed for conditional requirements and refused for all others |
 | F | A statement about a derived unit cannot have a window that begins before the derivation; enforced by the registry | Section 8.2 | Makes "the child does not inherit the parent's record" a rule a contract checks |
 | G | Exclusive claims: accounts by the account's own call after approval, other resources by declaration | Section 7.3 | An account can consent on chain; other resources cannot |
@@ -41,3 +41,37 @@ Decisions taken before the first package, and the defaults the first package had
 | L | The reference registries track only the derivation authority that flows down a lineage | Reference Implementation | Independent authority from another authorizer is a separate source and is not modelled |
 | M | The economic rules run in the tool, on figures in documents; no figure is on chain | Section 5.5, `tools/accf.mjs` | Figures are private and selectively disclosed; the registry carries the assessor's conclusion and its commitment |
 | N | Bounds: 256 requirements per profile, 8 evidence references per statement, 16 assessors and 16 methods per policy | Reference Implementation | Bounded cost of the derived view |
+
+## Review of the first package (applied in 0.1.1)
+
+The framework was kept. Four implementation issues were fixed, and each default above received a ruling.
+
+### Implementation fixes
+
+| # | Issue | Fix |
+| --- | --- | --- |
+| 1 | A statement was recorded against whatever state the unit had when it was mined | The statement carries the digest its assessor assessed; issuance is refused when the current digest for its dependencies differs. Only its own dependencies are compared |
+| 2 | An operator with the scope of a transition's kind could make changes that kind does not need | The authorization covers every change: manifest scope for entries and relations, state scope for the operating state, boundary scope for a descriptor. Retirement and extension kinds stay with the controller |
+| 3 | A member's declaration that a membership affects it was read only at the call that ended the membership | The declaration is kept with the membership; ending it by either side applies it; the member can change it, which reopens its conclusions |
+| 4 | Changes of operators, approvals and recovery rule did not reach conclusions about permissions; approvals outlived control changes; grant expiry was not checked by time | Authorization revision and dependency bit apart from the control version; the earliest grant expiry recorded and checked; approvals bound to the control version |
+
+### Rulings on the defaults
+
+| # | Ruling | Applied as |
+| --- | --- | --- |
+| A | Approved | The scheme entries add no fourth completeness; a scheme commitment is not a proof of feasibility; what a scheme relies on is declared as a relation or in the statement's mask |
+| B | Approved as Baseline version 1 | The twenty-seven classes keep their numbering and semantics |
+| C | Method approved, table revised | Every class depends on the boundary; seven classes depend on the authorization configuration; the dependencies of a statement are the Baseline minimum, what the assessor adds and the unit's declared relations, closed. The five reopened requirements of Case A are a result of that case, not a rule |
+| D | Revised | No automatic revival on rollback: every entry has a revision, and a rollback advances it. Static evidence may be reused by an assessor's reconfirmation |
+| E | Approved | Unchanged |
+| F | Approved | A group's statements may cite statements about members or components as evidence |
+| G | Approved with conditions | Unused approvals lapse with a control change; uniqueness of a claim is stated for one registry and one key |
+| H | Approved as a method | Acyclic membership is the invariant; rank is the reference implementation's way to keep it, with at most 255 levels for a `uint8` rank |
+| I | Approved | Accepting a degraded, suspended or maintenance state is not readiness; a retired unit is never accepted |
+| J | Approved | A relying party fixes its policy before it reads a view |
+| K | Approved as a structural check | Obligations held off chain move only as far as the succession record and the successor's statements give evidence |
+| L | Approved as the scope of the first package | Unchanged |
+| M | Architecture approved, tool fixed | Negative allocations never offset an excess; missing income is not zero; missing sharing data is not satisfied |
+| N | Approved with conditions | Adapter calls: fixed gas allowance, fixed-size answer, range checks, adapter error; an evaluation without enough gas reverts |
+
+Further: dynamic evidence that is not read gives a labelled snapshot and never the state; the evaluation receipt replaces the earlier context digest; the self-replication paragraph treats limits as dimensions chosen in proportion to profile, duties and consequences, requires an intervention path that can be carried out and is accountable without fixing who holds it, and names human approval as one mechanism a high-consequence profile may require.

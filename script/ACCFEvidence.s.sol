@@ -26,9 +26,13 @@ contract ACCFEvidence is Script {
     uint256 internal constant INFRA = 0x3ff;
     uint256 internal constant PROTO = uint256(0x1ff) << 10;
     uint256 internal constant ECON = uint256(0xff) << 19;
-    uint256 internal constant INFRA_MODEL = (1 << 1) | (1 << 3);
-    uint256 internal constant PROTO_MODEL = 1 << 13;
-    uint256 internal constant ECON_MODEL = (1 << 20) | (1 << 22);
+    uint256 internal constant ALL = INFRA | PROTO | ECON;
+    // requirements whose dependencies, closed under alpha's declared relations, reach the intelligence section:
+    // the Baseline minimum gives classes 2, 4, 14, 21 and 23; the lineage scheme's declared reliance on the
+    // model adds 7, 16 and 24
+    uint256 internal constant INFRA_MODEL = (1 << 1) | (1 << 3) | (1 << 6);
+    uint256 internal constant PROTO_MODEL = (1 << 13) | (1 << 15);
+    uint256 internal constant ECON_MODEL = (1 << 20) | (1 << 22) | (1 << 23);
     uint48 internal constant DAY = 86_400;
     bytes32 internal constant METHOD = keccak256("example assessment method, version 1");
     bytes32 internal constant ASF_SUBJECT = keccak256("unit alpha");
@@ -70,8 +74,22 @@ contract ACCFEvidence is Script {
     // Setup shared by every phase
     // ---------------------------------------------------------------------
 
+    /// @dev The chain a network name stands for. Another name needs EXPECTED_CHAIN_ID.
+    function _expectedChainId(string memory name) internal view returns (uint256) {
+        bytes32 h = keccak256(bytes(name));
+        if (h == keccak256("sepolia")) return 11_155_111;
+        if (h == keccak256("mainnet")) return 1;
+        if (h == keccak256("local") || h == keccak256("anvil")) return 31_337;
+        return vm.envUint("EXPECTED_CHAIN_ID");
+    }
+
     function _init() internal {
         network = vm.envString("NETWORK");
+        uint256 expected = _expectedChainId(network);
+        require(
+            block.chainid == expected,
+            string.concat("the endpoint serves chain ", vm.toString(block.chainid), ", NETWORK names chain ", vm.toString(expected))
+        );
         dir = string.concat("deployments/", network, "/");
         base = vm.envOr(
             "ACCF_BASE_URI",
@@ -169,6 +187,15 @@ contract ACCFEvidence is Script {
                 vm.parseJsonBytes32(manifest, string.concat(".", version, ".entries[", vm.toString(i), "].commitment"));
         }
         input.manifestURI = _uri(keccak256(bytes(version)) == keccak256("version1") ? "case-a/manifest" : "case-a/manifest-upgraded");
+        // the relations the manifest declares: the lineage scheme relies on the model
+        uint256 relations;
+        while (vm.keyExistsJson(manifest, string.concat(".relations[", vm.toString(relations), "].index"))) ++relations;
+        input.relationEntries = new uint8[](relations);
+        input.relationMasks = new uint256[](relations);
+        for (uint256 i = 0; i < relations; ++i) {
+            input.relationEntries[i] = uint8(vm.parseJsonUint(manifest, string.concat(".relations[", vm.toString(i), "].index")));
+            input.relationMasks[i] = vm.parseJsonUint(manifest, string.concat(".relations[", vm.toString(i), "].mask"));
+        }
         input.detailsHash = keccak256(bytes(details));
         input.detailsURI = "";
     }
@@ -195,6 +222,8 @@ contract ACCFEvidence is Script {
         s.result = T.Result.Satisfied;
         s.coverage = coverage;
         s.dependencies = _dependencies(coverage);
+        // the state the assessor assessed; the registry refuses the statement if it has changed since
+        s.expectedDigest = units.dependencyDigest(unitId, s.dependencies);
         s.methodId = METHOD;
         s.observedFrom = from < bornAt ? bornAt : from;
         s.observedTo = uint48(block.timestamp);
@@ -209,7 +238,7 @@ contract ACCFEvidence is Script {
         returns (T.EvidenceRef[] memory refs)
     {
         refs = new T.EvidenceRef[](1);
-        refs[0] = T.EvidenceRef(adapter, source, recordId, commitment);
+        refs[0] = T.EvidenceRef(adapter, source, recordId, commitment, true);
     }
 
     /// @dev One statement per axis, each covering the whole axis, for a unit without example documents.
@@ -226,23 +255,23 @@ contract ACCFEvidence is Script {
         statements.issueBatch(batch);
     }
 
-    /// @dev The three statements about alpha that depend on its boundary, issued again.
-    function _reassessAlphaBoundary() internal {
-        T.StatementInput[] memory batch = new T.StatementInput[](3);
-        batch[0] = _statement(
-            _alpha(), T.AXIS_PROTOCOL, PROTO & ~PROTO_MODEL, _doc("case-a/statement-protocol"), _uri("case-a/statement-protocol")
-        );
-        batch[0].refs = _ref(adapter8419, kya, _assertionId(), _schemeId());
-        batch[1] = _statement(
-            _alpha(), T.AXIS_ECONOMIC, ECON & ~ECON_MODEL, _doc("case-a/statement-economic"), _uri("case-a/statement-economic")
-        );
-        batch[2] = _statement(
-            _alpha(),
-            T.AXIS_ECONOMIC,
-            ECON_MODEL,
-            _doc("case-a/statement-economic-model-reassessed"),
-            _uri("case-a/statement-economic-model-reassessed")
-        );
+    /// @dev The six statements about alpha, on the manifest version it is at. Every Baseline class depends on
+    ///      the boundary, so a change of alpha's boundary reopens all of them.
+    function _assessAlpha() internal {
+        bytes32 alpha = _alpha();
+        bool upgraded = units.unitOf(alpha).manifestVersion > 1;
+        uint256 root = uint256(IAgentMeditation(meditation).computeRoot(_baselineLayers()));
+        T.StatementInput[] memory batch = new T.StatementInput[](6);
+        batch[0] = _statement(alpha, T.AXIS_INFRASTRUCTURE, INFRA & ~INFRA_MODEL, _doc("case-a/statement-infrastructure"), _uri("case-a/statement-infrastructure"));
+        batch[0].refs = _ref(adapter8490, meditation, bytes32((uint256(1) << 160) | uint256(uint160(vm.addr(controllerAPk)))), bytes32(root));
+        batch[1] = _statement(alpha, T.AXIS_INFRASTRUCTURE, INFRA_MODEL, _doc("case-a/statement-infrastructure-model"), _uri("case-a/statement-infrastructure-model"));
+        batch[2] = _statement(alpha, T.AXIS_PROTOCOL, PROTO & ~PROTO_MODEL, _doc("case-a/statement-protocol"), _uri("case-a/statement-protocol"));
+        batch[2].refs = _ref(adapter8419, kya, _assertionId(), _schemeId());
+        batch[3] = _statement(alpha, T.AXIS_PROTOCOL, PROTO_MODEL, _doc("case-a/statement-protocol-model"), _uri("case-a/statement-protocol-model"));
+        batch[3].refs = _ref(adapter8468, asfBindings, _bindingId(), ASF_SUBJECT);
+        batch[4] = _statement(alpha, T.AXIS_ECONOMIC, ECON & ~ECON_MODEL, _doc("case-a/statement-economic"), _uri("case-a/statement-economic"));
+        string memory econModel = upgraded ? "case-a/statement-economic-model-reassessed" : "case-a/statement-economic-model";
+        batch[5] = _statement(alpha, T.AXIS_ECONOMIC, ECON_MODEL, _doc(econModel), _uri(econModel));
         vm.broadcast(assessorPk);
         statements.issueBatch(batch);
     }
@@ -351,8 +380,6 @@ contract ACCFEvidence is Script {
     /// @notice Registration of alpha, its records in the three reference registries, and its first assessment.
     function caseA1() external {
         _load();
-        address controllerA = vm.addr(controllerAPk);
-
         vm.startBroadcast(controllerAPk);
         bytes32 alpha = units.register(_unitInput("alpha", "case-a/descriptor", "version1", 0, "registration of alpha"));
         units.approveAccount(alpha, vm.addr(agentAPk), true);
@@ -393,21 +420,11 @@ contract ACCFEvidence is Script {
         policy.maxInterval[0] = 30 * DAY;
         IAgentMeditation(meditation).enroll(_baselineLayers(), policy, address(0), 0);
         vm.stopBroadcast();
-        bytes32 root = IAgentMeditation(meditation).computeRoot(_baselineLayers());
+
+        _expect(assertion == _assertionId() && binding == _bindingId(), "reference record identifiers");
 
         // six statements: on each axis, the requirements that depend on the model and the rest
-        T.StatementInput[] memory batch = new T.StatementInput[](6);
-        batch[0] = _statement(alpha, T.AXIS_INFRASTRUCTURE, INFRA & ~INFRA_MODEL, _doc("case-a/statement-infrastructure"), _uri("case-a/statement-infrastructure"));
-        batch[0].refs = _ref(adapter8490, meditation, bytes32((uint256(1) << 160) | uint256(uint160(controllerA))), root);
-        batch[1] = _statement(alpha, T.AXIS_INFRASTRUCTURE, INFRA_MODEL, _doc("case-a/statement-infrastructure-model"), _uri("case-a/statement-infrastructure-model"));
-        batch[2] = _statement(alpha, T.AXIS_PROTOCOL, PROTO & ~PROTO_MODEL, _doc("case-a/statement-protocol"), _uri("case-a/statement-protocol"));
-        batch[2].refs = _ref(adapter8419, kya, assertion, schemeId);
-        batch[3] = _statement(alpha, T.AXIS_PROTOCOL, PROTO_MODEL, _doc("case-a/statement-protocol-safety"), _uri("case-a/statement-protocol-safety"));
-        batch[3].refs = _ref(adapter8468, asfBindings, binding, ASF_SUBJECT);
-        batch[4] = _statement(alpha, T.AXIS_ECONOMIC, ECON & ~ECON_MODEL, _doc("case-a/statement-economic"), _uri("case-a/statement-economic"));
-        batch[5] = _statement(alpha, T.AXIS_ECONOMIC, ECON_MODEL, _doc("case-a/statement-economic-model"), _uri("case-a/statement-economic-model"));
-        vm.broadcast(assessorPk);
-        statements.issueBatch(batch);
+        _assessAlpha();
 
         _expect(_eval(alpha).cellComplete, "alpha complete after its first assessment");
     }
@@ -443,11 +460,12 @@ contract ACCFEvidence is Script {
         e = _eval(alpha);
         _expect(!e.cellComplete && e.open == (INFRA_MODEL | PROTO_MODEL | ECON_MODEL), "open requirements after the upgrade");
         _expect(units.unitOf(alpha).manifestRoot == vm.parseJsonBytes32(manifest, ".version2.root"), "root after the upgrade");
+        _expect(units.revisionOf(alpha, T.SEC_INTELLIGENCE) == 2, "revision of the intelligence section");
 
-        // the five affected requirements are assessed again, in three statements
+        // the eight affected requirements are assessed again, in three statements
         T.StatementInput[] memory batch = new T.StatementInput[](3);
         batch[0] = _statement(alpha, T.AXIS_INFRASTRUCTURE, INFRA_MODEL, _doc("case-a/statement-infrastructure-model"), _uri("case-a/statement-infrastructure-model"));
-        batch[1] = _statement(alpha, T.AXIS_PROTOCOL, PROTO_MODEL, _doc("case-a/statement-protocol-safety"), _uri("case-a/statement-protocol-safety"));
+        batch[1] = _statement(alpha, T.AXIS_PROTOCOL, PROTO_MODEL, _doc("case-a/statement-protocol-model"), _uri("case-a/statement-protocol-model"));
         batch[1].refs = _ref(adapter8468, asfBindings, binding, ASF_SUBJECT);
         batch[2] = _statement(alpha, T.AXIS_ECONOMIC, ECON_MODEL, _doc("case-a/statement-economic-model-reassessed"), _uri("case-a/statement-economic-model-reassessed"));
         vm.broadcast(assessorPk);
@@ -483,16 +501,17 @@ contract ACCFEvidence is Script {
         _expect(child == _child(), "identifier of the child");
 
         T.Evaluation memory e = _eval(child);
-        _expect(!e.cellComplete && e.open == (INFRA | PROTO | ECON), "the child holds no conclusion");
-        _expect(!_eval(alpha).cellComplete, "alpha's boundary-bound conclusions are open after the grant");
+        _expect(!e.cellComplete && e.open == ALL, "the child holds no conclusion");
+        e = _eval(alpha);
+        _expect(!e.cellComplete && e.open == ALL, "every conclusion about alpha is open after the grant");
 
         vm.broadcast(controllerBPk);
         bytes32 beta = units.register(_unitInput("member-b", "case-c/descriptor-member-b", "version1", 0, "registration of member-b"));
         _expect(beta == _beta(), "identifier of beta");
 
-        _reassessAlphaBoundary();
+        _assessAlpha();
         _assessWhole(beta, "member-b", true);
-        _expect(_eval(alpha).cellComplete, "alpha complete after its boundary was assessed again");
+        _expect(_eval(alpha).cellComplete, "alpha complete after it was assessed again");
         _expect(_eval(beta).cellComplete, "beta complete");
     }
 
@@ -523,8 +542,9 @@ contract ACCFEvidence is Script {
 
         _expect(units.unitOf(child).state == T.OperatingState.Retired, "the predecessor is retired");
         _expect(units.claimantOf(CAPACITY) == beta, "the claim moved to the successor");
-        _expect(!_eval(beta).cellComplete, "the successor's boundary-bound conclusions are open");
-        _assessWhole(beta, "member-b after the succession", false);
+        T.Evaluation memory e = _eval(beta);
+        _expect(!e.cellComplete && e.open == ALL, "every conclusion about the successor is open");
+        _assessWhole(beta, "member-b after the succession", true);
         _expect(_eval(beta).cellComplete, "beta complete after its boundary was assessed again");
     }
 
@@ -553,15 +573,11 @@ contract ACCFEvidence is Script {
         vm.broadcast(controllerGPk);
         units.acceptMembership(p2, false);
 
-        _expect(!_eval(alpha).cellComplete, "alpha's boundary-bound conclusions are open after joining");
+        _expect(_eval(alpha).open == ALL, "every conclusion about alpha is open after it joined affected");
         _expect(_eval(beta).cellComplete, "beta is unaffected by joining");
         _expect(!_eval(group).cellComplete, "complete members do not make a complete group");
 
-        _reassessAlphaBoundary();
-        _assessWhole(group, "group", true);
-        _expect(_eval(alpha).cellComplete && _eval(group).cellComplete, "alpha and the group complete");
-
-        // interaction between the two members through the example gate
+        // alpha's agent may act for alpha on interactions; the grant is part of what alpha is assessed with
         uint256 scope = gate.SCOPE_INTERACT();
         vm.startBroadcast(controllerAPk);
         gate.declareBinding(alpha, SLOT, RULE_SET, 1);
@@ -570,6 +586,11 @@ contract ACCFEvidence is Script {
         vm.broadcast(controllerBPk);
         gate.declareBinding(beta, SLOT, RULE_SET, 1);
 
+        _assessAlpha();
+        _assessWhole(group, "group", true);
+        _expect(_eval(alpha).cellComplete && _eval(group).cellComplete, "alpha and the group complete");
+
+        // interaction between the two members through the example gate
         vm.broadcast(agentAPk);
         (bytes32 id, ACCFInteractionGate.Refusal ground) = gate.offer(alpha, beta, SLOT, _doc("case-c/interaction-terms"));
         _expect(ground == ACCFInteractionGate.Refusal.None && id != bytes32(0), "the offer stands");
@@ -577,32 +598,49 @@ contract ACCFEvidence is Script {
         vm.broadcast(agentBPk);
         ground = gate.accept(id);
         _expect(ground == ACCFInteractionGate.Refusal.NotAuthorized, "refusal for missing authorization");
+        // the grant changes beta's authorization configuration: until beta is assessed with it, beta is not current
         vm.broadcast(controllerBPk);
         units.setOperator(beta, vm.addr(agentBPk), scope, uint48(block.timestamp) + 30 * DAY);
+        vm.broadcast(agentBPk);
+        ground = gate.accept(id);
+        _expect(ground == ACCFInteractionGate.Refusal.NotComplete, "refusal until beta is assessed with the grant");
+        _assessWhole(beta, "member-b with its agent's grant", true);
         vm.startBroadcast(agentBPk);
         ground = gate.accept(id);
         gate.deliver(id, keccak256("delivery of the reviewed contract"));
         vm.stopBroadcast();
-        _expect(ground == ACCFInteractionGate.Refusal.None, "acceptance once authorized");
+        _expect(ground == ACCFInteractionGate.Refusal.None, "acceptance once authorized and assessed");
         vm.broadcast(agentAPk);
         gate.acknowledge(id, keccak256("receipt of the reviewed contract"));
         _expect(gate.interactionOf(id).stage == ACCFInteractionGate.Stage.Receipted, "the interaction ended in a receipt");
     }
 
-    /// @notice A member leaves; the group is checked again on its changed boundary.
+    /// @notice A member changes its declaration; the group removes the other member, whose kept declaration
+    ///         applies; both the group and the members are checked again.
     function caseC2() external {
         _load();
         bytes32 alpha = _alpha();
+        bytes32 beta = _beta();
         bytes32 group = _group();
-        _expect(_eval(group).cellComplete && _eval(alpha).cellComplete, "group and alpha complete on chain");
+        _expect(_eval(group).cellComplete && _eval(alpha).cellComplete && _eval(beta).cellComplete, "all complete on chain");
 
-        vm.broadcast(controllerAPk);
-        units.endMembership(group, alpha, false, true, keccak256("exit of alpha from the group"), "");
+        // beta now takes on duties for the group and says so: its boundary-bound conclusions reopen
+        vm.broadcast(controllerBPk);
+        units.setMembershipDependency(group, beta, true, keccak256("member-b takes on group duties"), "");
+        (bool member, bool affected) = units.membershipOf(group, beta);
+        _expect(member && affected, "beta's declaration kept");
+        _expect(_eval(beta).open == ALL, "every conclusion about beta is open after its declaration");
+        _assessWhole(beta, "member-b with group duties", true);
+
+        // the group removes alpha; alpha declared itself affected when it joined, and that declaration applies
+        vm.broadcast(controllerGPk);
+        units.endMembership(group, alpha, true, false, keccak256("exit of alpha from the group"), "");
         T.Evaluation memory e = _eval(group);
-        _expect(!e.cellComplete && e.open == (PROTO | ECON), "the group's boundary-bound statements lapsed");
+        _expect(!e.cellComplete && e.open == ALL, "the group's conclusions lapsed with its boundary");
+        _expect(_eval(alpha).open == ALL, "alpha's conclusions lapsed although alpha reported nothing");
 
-        _assessWhole(group, "group after the exit of alpha", false);
-        _reassessAlphaBoundary();
+        _assessWhole(group, "group after the exit of alpha", true);
+        _assessAlpha();
         _expect(_eval(group).cellComplete && _eval(alpha).cellComplete, "group and alpha complete after reassessment");
     }
 
@@ -619,12 +657,15 @@ contract ACCFEvidence is Script {
         vm.serializeUint(key, "manifestVersion", u.manifestVersion);
         vm.serializeUint(key, "boundaryVersion", u.boundaryVersion);
         vm.serializeUint(key, "controlVersion", u.controlVersion);
+        vm.serializeUint(key, "authorizationRevision", u.authorizationRevision);
+        vm.serializeUint(key, "authorizationExpiry", u.authorizationExpiry);
         vm.serializeBytes32(key, "manifestRoot", u.manifestRoot);
         vm.serializeBytes32(key, "parent", u.parent);
         vm.serializeUint(key, "transitions", units.transitionCount(unitId));
         vm.serializeUint(key, "overall", uint8(e.overall));
         vm.serializeUint(key, "flags", e.flags);
         vm.serializeUint(key, "open", e.open);
+        vm.serializeBytes32(key, "receipt", e.receipt);
         return vm.serializeBool(key, "cellComplete", e.cellComplete);
     }
 
@@ -640,6 +681,9 @@ contract ACCFEvidence is Script {
         _expect(_eval(_beta()).cellComplete, "beta complete");
         _expect(_eval(_group()).cellComplete, "group complete");
         _expect(units.isMember(_group(), _beta()) && !units.isMember(_group(), _alpha()), "membership");
+        (, bool affected) = units.membershipOf(_group(), _beta());
+        _expect(affected, "beta's declaration kept with its membership");
+        _expect(units.revisionOf(_alpha(), T.SEC_INTELLIGENCE) == 2, "revision of alpha's intelligence section");
         _expect(units.claimantOf(CAPACITY) == _beta(), "claim with the successor");
         _expect(units.derivationOf(_alpha()).granted == 60_000000, "budget granted once");
         _expect(gate.interactionOf(interaction).stage == ACCFInteractionGate.Stage.Receipted, "interaction receipted");

@@ -59,7 +59,7 @@ contract ACCFStatementsTest is ACCFBase {
         statements.issue(s);
 
         // an assessor may depend on more than the profile asks for
-        s.dependencies = required | (uint256(1) << T.SEC_STATE);
+        _depend(s, required | (uint256(1) << T.SEC_STATE));
         vm.prank(assessor);
         bytes32 id = statements.issue(s);
         _upgrade(controller, unit, "alpha", T.SEC_STATE, 2);
@@ -498,18 +498,29 @@ contract ACCFStatementsTest is ACCFBase {
         statements.registerPolicy(p);
     }
 
-    function test_context_binds_what_was_evaluated() public {
+    function test_receipt_binds_what_was_evaluated() public {
         _assessAll(assessor, unit);
         T.Evaluation memory e1 = _eval(unit);
         assertEq(e1.timepoint, T0);
         bytes32 other = _policy(assessor, T.MIX_PER_AXIS, T.CONFLICT_UNDETERMINED, false);
-        assertTrue(statements.evaluate(unit, other).context != e1.context);
+        assertTrue(statements.evaluate(unit, other).receipt != e1.receipt);
         vm.warp(T0 + 1);
         T.Evaluation memory e2 = _eval(unit);
-        assertTrue(e2.context != e1.context);
+        assertTrue(e2.receipt != e1.receipt);
+
+        // at one timepoint, with the configuration unchanged, a new statement changes the receipt
+        bytes32 before = _eval(unit).receipt;
+        _issue(assessor, unit, T.AXIS_ECONOMIC, uint256(1) << 21, T.Result.NotSatisfied);
+        T.Evaluation memory e3 = _eval(unit);
+        assertTrue(e3.receipt != before);
+        // and so does a revocation
+        bytes32 id = statements.latestOf(unit, profileId, assessor, 0);
+        vm.prank(assessor);
+        statements.revoke(id, keccak256("withdrawn"));
+        assertTrue(_eval(unit).receipt != e3.receipt);
+
         _upgrade(controller, unit, "alpha", T.SCH_INTERACTION, 2);
-        vm.warp(T0 + 1);
-        assertTrue(_eval(unit).context != e2.context);
+        assertTrue(_eval(unit).receipt != e3.receipt);
     }
 
     function test_interface_support() public view {
