@@ -1,0 +1,17 @@
+{
+  "name": "accf-tools",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Document commitments, schema checks, the economic rules and test vectors for the AI Cell Completeness Framework",
+  "license": "CC0-1.0",
+  "scripts": {
+    "check": "node accf.mjs check",
+    "vectors": "node accf.mjs vectors",
+    "examples": "node accf.mjs examples"
+  },
+  "dependencies": {
+    "ajv": "8.17.1",
+    "ethers": "6.13.5"
+  }
+}
