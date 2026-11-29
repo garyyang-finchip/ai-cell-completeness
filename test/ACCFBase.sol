@@ -2,11 +2,11 @@
 pragma solidity ^0.8.28;
 
 import {Test} from "forge-std/Test.sol";
-import {ACCFTypes as T} from "../assets/erc-9999/contracts/interfaces/ACCFTypes.sol";
-import {ACCFErrors} from "../assets/erc-9999/contracts/ACCFErrors.sol";
-import {ACCFUnitRegistry} from "../assets/erc-9999/contracts/ACCFUnitRegistry.sol";
-import {ACCFProfileRegistry} from "../assets/erc-9999/contracts/ACCFProfileRegistry.sol";
-import {ACCFStatementRegistry} from "../assets/erc-9999/contracts/ACCFStatementRegistry.sol";
+import {ACCFTypes as T} from "../assets/erc-8523/contracts/interfaces/ACCFTypes.sol";
+import {ACCFErrors} from "../assets/erc-8523/contracts/ACCFErrors.sol";
+import {ACCFUnitRegistry} from "../assets/erc-8523/contracts/ACCFUnitRegistry.sol";
+import {ACCFProfileRegistry} from "../assets/erc-8523/contracts/ACCFProfileRegistry.sol";
+import {ACCFStatementRegistry} from "../assets/erc-8523/contracts/ACCFStatementRegistry.sol";
 
 /// @notice Shared fixture: the three registries, a Baseline profile with one requirement per Baseline class
 ///         (requirement index = class - 1), and a consumer policy that accepts one assessor for all axes.

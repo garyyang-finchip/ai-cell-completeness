@@ -2,18 +2,18 @@
 pragma solidity ^0.8.28;
 
 import {ACCFBase} from "./ACCFBase.sol";
-import {ACCFTypes as T} from "../assets/erc-9999/contracts/interfaces/ACCFTypes.sol";
-import {IACCFUnits} from "../assets/erc-9999/contracts/interfaces/IACCFUnits.sol";
-import {IACCFProfiles} from "../assets/erc-9999/contracts/interfaces/IACCFProfiles.sol";
-import {IACCFStatements} from "../assets/erc-9999/contracts/interfaces/IACCFStatements.sol";
-import {IACCFEvidenceAdapter} from "../assets/erc-9999/contracts/interfaces/IACCFEvidenceAdapter.sol";
-import {ACCFAdapter8419} from "../assets/erc-9999/contracts/adapters/ACCFAdapter8419.sol";
-import {ACCFAdapter8468} from "../assets/erc-9999/contracts/adapters/ACCFAdapter8468.sol";
-import {ACCFAdapter8490} from "../assets/erc-9999/contracts/adapters/ACCFAdapter8490.sol";
+import {ACCFTypes as T} from "../assets/erc-8523/contracts/interfaces/ACCFTypes.sol";
+import {IACCFUnits} from "../assets/erc-8523/contracts/interfaces/IACCFUnits.sol";
+import {IACCFProfiles} from "../assets/erc-8523/contracts/interfaces/IACCFProfiles.sol";
+import {IACCFStatements} from "../assets/erc-8523/contracts/interfaces/IACCFStatements.sol";
+import {IACCFEvidenceAdapter} from "../assets/erc-8523/contracts/interfaces/IACCFEvidenceAdapter.sol";
+import {ACCFAdapter8419} from "../assets/erc-8523/contracts/adapters/ACCFAdapter8419.sol";
+import {ACCFAdapter8468} from "../assets/erc-8523/contracts/adapters/ACCFAdapter8468.sol";
+import {ACCFAdapter8490} from "../assets/erc-8523/contracts/adapters/ACCFAdapter8490.sol";
 
 /// @notice Replays the vectors that tools/accf.mjs computes outside Solidity against the contracts.
 contract ACCFVectorsTest is ACCFBase {
-    string internal constant DIR = "assets/erc-9999/vectors/";
+    string internal constant DIR = "assets/erc-8523/vectors/";
 
     function _at(string memory prefix, uint256 i, string memory member) internal pure returns (string memory) {
         return string.concat(prefix, "[", vm.toString(i), "]", member);
@@ -207,7 +207,7 @@ contract ACCFVectorsTest is ACCFBase {
 
     function test_example_profile_matches_the_registry_table() public {
         // the reference profile document lists one requirement per class, in class order, with the class minimum
-        string memory json = vm.readFile("assets/erc-9999/examples/profile.json");
+        string memory json = vm.readFile("assets/erc-8523/examples/profile.json");
         string memory commitments = vm.readFile(string.concat(DIR, "commitments.json"));
         T.Requirement[] memory reqs = _baselineRequirements();
         for (uint256 i = 0; i < reqs.length; ++i) {

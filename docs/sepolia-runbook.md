@@ -7,8 +7,8 @@ The evidence run executes the three worked cases of the specification on Sepolia
 | Phase | Transactions | What happens |
 | --- | --- | --- |
 | `ACCFReferences deploy` | 7 | Deploys the reference registries of ERC-8419, ERC-8468 and ERC-8490 that the adapters read, with the two libraries one of them links. Skipped when `deployments/<network>/references.json` names registries whose code is on the chain |
-| `ACCFEvidence deploy` | 16 | Deploys the manifest library, the three ACCF registries, the three adapters and the example consumer; publishes the reference profile; registers the policy; funds the six other accounts |
-| `caseA1` | 9 | Registers the unit with the declared relation of its lineage scheme, creates its assertion, safety binding and maintenance enrollment, issues six statements, each with the digest it assessed; the unit is cell-complete |
+| `ACCFEvidence deploy` | 17 | Deploys the manifest and grant libraries, the three ACCF registries, the three adapters and the example consumer; publishes the reference profile; registers the policy; funds the six other accounts. A library whose code is already on the chain at its deterministic address is not deployed again |
+| `caseA1` | 9 | Registers the unit with the declared relation of its lineage scheme, creates its assertion, safety binding and maintenance enrollment, issues six statements, each with the digest it assessed; the unit is cell-complete. Records an earlier run left in reused reference registries are reused, which saves five transactions |
 | `caseA2` | 4 | Suspends and resumes the safety binding (a lapse outside the manifest); upgrades the model; reassesses the eight affected requirements |
 | `caseB1` | 5 | Declares a derivation allowance, derives a child with a grant, registers the later successor, reassesses the parent |
 | `caseB2` | 5 | Assesses the child on its own period; the child is succeeded by the other unit and retired; the successor is assessed again |
@@ -16,7 +16,7 @@ The evidence run executes the three worked cases of the specification on Sepolia
 | `caseC2` | 5 | The second member changes its membership declaration and is assessed again; the group removes the first member, whose kept declaration applies; group and member are assessed again |
 | `report` | 0 | Reads the final state back from the chain, checks it, writes `deployments/sepolia/evidence.json` |
 
-Seventy transactions in the rehearsal of version 0.1.1 on a local chain, about 59 million gas without state-creation pricing, 11 million of it for the reference registries. On Sepolia the reference registries cost seven times their local gas. The driver funds every account for about eight times the rehearsal figures and prints the resulting budget before it sends anything.
+Seventy-one transactions in the rehearsal of version 0.1.2 on a fresh local chain, about 60 million gas without state-creation pricing, 11 million of it for the reference registries. On Sepolia the reference registries cost seven times their local gas. The driver funds every account for about eight times the rehearsal figures and prints the resulting budget before it sends anything.
 
 Before anything else the driver, and then every phase, checks that the endpoint serves the chain the network name stands for: 11155111 for `sepolia`, 31337 for `anvil`. Another name needs `EXPECTED_CHAIN_ID`.
 
@@ -24,7 +24,7 @@ The reference registries for this repository's Sepolia run are already deployed;
 
 ## Accounts
 
-Every account of the run is derived from one deployer key. The deployer for this repository's first run is
+Every account of the run is derived from one deployer key. The deployer of this repository's runs is
 
 ```text
 0x4307c00dbF459267d727C28079fB13015C47701B
@@ -64,7 +64,7 @@ If the base fee is far above normal the driver stops before sending anything; ru
 
 ## After the run
 
-From `evidence.json` the following are written and added to the repository as a delta: `deployments/sepolia/evidence.json`, `docs/sepolia-evidence.md` with the transactions and the state read back, the addresses in the README, and a note for the discussion topic. Contract verification on Sourcify is optional and can follow.
+From `evidence.json` the following are written and added to the repository as a delta: `deployments/sepolia/evidence.json`, `docs/sepolia-evidence.md` with the transactions and the state read back (the record of an earlier version moves to `docs/sepolia-evidence-<version>.md` and `deployments/sepolia/v<version>/`), the addresses in the README, and a note for the discussion topic. Contract verification on Sourcify is optional and can follow.
 
 ## Rehearsal on a local chain
 
@@ -75,6 +75,6 @@ export RPC_URL=http://127.0.0.1:8545
 bash scripts/evidence-run.sh anvil
 ```
 
-`deployments/anvil/evidence.json` in this repository is the report of the rehearsal of version 0.1.1.
+`deployments/anvil/evidence.json` in this repository is the report of the rehearsal of version 0.1.2 on a fresh chain. Running the command a second time on the same chain exercises the reuse of reference registries and of the records in them.
 
 Authorizations granted in the run expire after thirty days. After that, the units whose statements depend on the authorization configuration evaluate as not complete, with `AUTHORIZATION_LAPSED`; that is the intended behavior, and `evidence.json` records the state at the end of the run.

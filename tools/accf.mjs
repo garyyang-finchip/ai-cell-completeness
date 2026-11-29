@@ -5,8 +5,8 @@
 // AI Cell Completeness Framework.
 //
 //   node accf.mjs id <document.json>   print the commitment of a document
-//   node accf.mjs examples             regenerate assets/erc-9999/examples
-//   node accf.mjs vectors              regenerate assets/erc-9999/vectors
+//   node accf.mjs examples             regenerate assets/erc-8523/examples
+//   node accf.mjs vectors              regenerate assets/erc-8523/vectors
 //   node accf.mjs check                validate examples against the schemas, the vectors and the rules
 //
 // The Solidity tests read the vectors and compare them with what the contracts compute, so this
@@ -19,7 +19,7 @@ import { AbiCoder, Interface, keccak256, toUtf8Bytes, getAddress } from "ethers"
 import Ajv2020 from "ajv/dist/2020.js";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
-const ASSETS = join(ROOT, "assets", "erc-9999");
+const ASSETS = join(ROOT, "assets", "erc-8523");
 const EXAMPLES = join(ASSETS, "examples");
 const VECTORS = join(ASSETS, "vectors");
 const SCHEMAS = join(ASSETS, "schemas");
@@ -204,7 +204,7 @@ export const BASELINE = [
   [19, 1, "composition-rules", "Composition capability: rules", ["scheme:composition", "protocol", "relation:authorization", "boundary"]],
   [20, 2, "accounting", "Accounting boundary, measurement method and observation window", ["economic", "boundary"]],
   [21, 2, "surplus", "Full cost and strictly positive surplus", ["economic", "execution", "intelligence", "boundary"]],
-  [22, 2, "solvency", "Current ability to meet obligations", ["economic", "boundary", "relation:control"]],
+  [22, 2, "solvency", "Current ability to meet obligations", ["economic", "boundary", "relation:control", "relation:authorization"]],
   [23, 2, "replenishment", "Executable replenishment path", ["economic", "execution", "intelligence", "control", "relation:control", "relation:authorization", "boundary"]],
   [24, 2, "lineage-resources", "Lineage capability: resources", ["scheme:lineage", "economic", "boundary"]],
   [25, 2, "interaction-resources", "Interaction capability: resources", ["scheme:interaction", "economic", "boundary"]],
@@ -949,7 +949,7 @@ function buildVectors(ex) {
     },
     "baseline.json": {
       version: 1,
-      note: "A minimum is what every deployment depends on. A unit's declared relations extend it; a statement depends on the closure.",
+      note: "A minimum is what every deployment depends on. A unit's declared relations extend it; a statement depends on the closure of its mask, and meets a minimum, or a profile's own requirement, when that closure covers it.",
       classes: BASELINE.map(([id, axis, key, title, deps]) => ({ id, axis, key, title, dependencies: deps, mask: hex(maskOf(deps)) })),
     },
     "commitments.json": {

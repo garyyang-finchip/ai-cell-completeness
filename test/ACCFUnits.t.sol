@@ -2,9 +2,9 @@
 pragma solidity ^0.8.28;
 
 import {ACCFBase} from "./ACCFBase.sol";
-import {ACCFTypes as T} from "../assets/erc-9999/contracts/interfaces/ACCFTypes.sol";
-import {ACCFErrors} from "../assets/erc-9999/contracts/ACCFErrors.sol";
-import {IACCFUnits} from "../assets/erc-9999/contracts/interfaces/IACCFUnits.sol";
+import {ACCFTypes as T} from "../assets/erc-8523/contracts/interfaces/ACCFTypes.sol";
+import {ACCFErrors} from "../assets/erc-8523/contracts/ACCFErrors.sol";
+import {IACCFUnits} from "../assets/erc-8523/contracts/interfaces/IACCFUnits.sol";
 
 /// @notice Cell Records, manifest commitments, control, claims and single-unit transitions.
 contract ACCFUnitsTest is ACCFBase {
@@ -933,5 +933,35 @@ contract ACCFUnitsTest is ACCFBase {
         assertFalse(units.supportsInterface(0xffffffff));
         assertEq(units.clock(), uint48(block.timestamp));
         assertEq(units.CLOCK_MODE(), "mode=timestamp");
+    }
+
+    function test_grants_in_force_are_bounded_and_end_with_control() public {
+        vm.startPrank(controller);
+        for (uint256 i = 0; i < 16; ++i) {
+            units.setOperator(unit, address(uint160(0x1000 + i)), T.SCOPE_CLAIM, uint48(T0 + DAY + i));
+        }
+        assertEq(units.unitOf(unit).authorizationExpiry, T0 + DAY);
+        vm.expectRevert(ACCFErrors.TooManyOperators.selector);
+        units.setOperator(unit, address(0x2000), T.SCOPE_CLAIM, T0 + DAY);
+        // changing a grant in force is not a new grant
+        units.setOperator(unit, address(0x1000), T.SCOPE_CLAIM | T.SCOPE_DERIVE, T0 + 2 * DAY);
+        assertEq(units.unitOf(unit).authorizationExpiry, T0 + DAY + 1);
+        // a revoked grant makes room
+        units.setOperator(unit, address(0x1001), 0, 0);
+        assertEq(units.unitOf(unit).authorizationExpiry, T0 + DAY + 2);
+        units.setOperator(unit, address(0x2000), T.SCOPE_CLAIM, T0 + 3 * DAY);
+        address next = makeAddr("next");
+        units.proposeControl(unit, next, keccak256("handover"), "", T0 + DAY);
+        vm.stopPrank();
+        uint32 revision = units.unitOf(unit).authorizationRevision;
+        vm.prank(next);
+        units.acceptControl(unit, bytes32(0), "");
+        // a new controller starts with no grants and no expiry
+        assertEq(units.unitOf(unit).authorizationExpiry, 0);
+        assertTrue(units.unitOf(unit).authorizationRevision > revision);
+        assertFalse(units.isAuthorized(unit, address(0x1000), T.SCOPE_CLAIM));
+        vm.prank(next);
+        units.setOperator(unit, address(0x3000), T.SCOPE_CLAIM, T0 + 5 * DAY);
+        assertEq(units.unitOf(unit).authorizationExpiry, T0 + 5 * DAY);
     }
 }

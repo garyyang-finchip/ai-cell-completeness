@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.1.2 (2026-11-29)
+
+Number assigned: ERC-8523. The specification is `ERCS/erc-8523.md` and its assets are in `assets/erc-8523/`; the discussion topic is "ERC-8523: AI Cell Completeness Framework (ACCF)". Review revision: the model of 0.1.1 is unchanged; three implementation issues are fixed and two open questions are answered.
+
+Fixes
+
+- The authorization expiry is the earliest expiry among the grants in force. It is recomputed at every grant, renewal and revocation, so a renewal or a revocation removes the expiry it replaces and keeps the earlier expiry of any other grant in force. A grant whose expiry has passed is refused (`InvalidExpiry`). The grants in force are bounded at sixteen per unit (`TooManyOperators`) and kept in a linked library, `ACCFGrantLib`. A control change clears them and the expiry.
+- The authorization-lapse check uses the closure of the statement's mask, so a statement that reaches the authorization configuration through a declared relation lapses with the grant.
+- A snapshot keeps a unit from being cell-complete only where the result rests on it: the overall result has to be satisfied both with every snapshot at its reported result and with every snapshot counted as undetermined. A snapshot the conflict rule passes over decides nothing; a snapshot that is the only support of a requirement still leaves the unit not current. `EVIDENCE_UNVERIFIED` still reports every snapshot consulted.
+
+Open questions answered
+
+- Class 22 (ability to meet obligations) depends on the authorization configuration. Eight classes now do: 6, 12, 16, 17, 18, 19, 22 and 23. Baseline version stays 1.
+- A profile may require dependencies beyond a Baseline minimum with the existing `Requirement.dependencies`. Issuance checks the closure of the statement's mask against the requirement's mask, so a requirement is met directly or through a declared relation.
+
+Also
+
+- Things that must not happen 17 to 20 added to the specification, with a test each; item 10 covers dependencies a profile adds.
+- The statement registry's comment on an evaluation without enough gas, and row C of the decision log, corrected.
+- The evidence run reuses the records an earlier run left in reused reference registries.
+- `discussions-to` follows the renamed topic.
+
+Numbers: 132 tests; the unit registry is 24,373 bytes and links `ACCFManifestLib` and `ACCFGrantLib`.
+
+Evidence: the three worked cases ran on Sepolia with the code of this version, 58 transactions, all successful, on new contracts; the reference registries, their records and the manifest library of the 0.1.1 run were reused. See `docs/sepolia-evidence.md`; the 0.1.1 run stays recorded in `docs/sepolia-evidence-0.1.1.md` and `deployments/sepolia/v0.1.1/`.
+
 ## 0.1.1 (2026-11-28)
 
 Review revision. The framework is unchanged; four implementation issues are fixed and the rulings on the defaults of the first package are applied. Tests that had fixed the earlier behavior as correct were rewritten.
@@ -26,7 +52,7 @@ Rulings applied
 
 Numbers: 126 tests; the unit registry is 24,260 bytes and links `ACCFManifestLib`.
 
-Evidence: the three worked cases ran on Sepolia with the code of this version, 70 transactions, all successful; see `docs/sepolia-evidence.md`.
+Evidence: the three worked cases ran on Sepolia with the code of this version, 70 transactions, all successful; see `docs/sepolia-evidence-0.1.1.md`.
 
 ## 0.1.0 (2026-11-28)
 

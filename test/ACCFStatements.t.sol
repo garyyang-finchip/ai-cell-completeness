@@ -2,9 +2,9 @@
 pragma solidity ^0.8.28;
 
 import {ACCFBase} from "./ACCFBase.sol";
-import {ACCFTypes as T} from "../assets/erc-9999/contracts/interfaces/ACCFTypes.sol";
-import {ACCFErrors} from "../assets/erc-9999/contracts/ACCFErrors.sol";
-import {IACCFStatements} from "../assets/erc-9999/contracts/interfaces/IACCFStatements.sol";
+import {ACCFTypes as T} from "../assets/erc-8523/contracts/interfaces/ACCFTypes.sol";
+import {ACCFErrors} from "../assets/erc-8523/contracts/ACCFErrors.sol";
+import {IACCFStatements} from "../assets/erc-8523/contracts/interfaces/IACCFStatements.sol";
 
 /// @notice Statements, policies and the derived view.
 contract ACCFStatementsTest is ACCFBase {
@@ -564,5 +564,33 @@ contract ACCFStatementsTest is ACCFBase {
             anyOpen = anyOpen || expected == T.Result.Undetermined;
         }
         _assertResult(e.overall, anyFailed ? T.Result.NotSatisfied : anyOpen ? T.Result.Undetermined : T.Result.Satisfied);
+    }
+
+    function test_profile_can_require_dependencies_reached_through_relations() public {
+        // a profile whose lineage-mechanism requirement also asks for the intelligence supply
+        T.Requirement[] memory reqs = _baselineRequirements();
+        uint256 model = uint256(1) << T.SEC_INTELLIGENCE;
+        reqs[6].dependencies |= model;
+        vm.prank(publisher);
+        bytes32 strict = profiles.publish(keccak256("strict profile"), "ipfs://strict", true, bytes32(0), reqs);
+        (, uint256 minimum) = profiles.baselineClass(7);
+        T.StatementInput memory s = _statement(unit, T.AXIS_INFRASTRUCTURE, uint256(1) << 6, T.Result.Satisfied);
+        s.profileId = strict;
+        _depend(s, minimum);
+        vm.prank(assessor);
+        vm.expectRevert(abi.encodeWithSelector(ACCFErrors.DependencyOmitted.selector, minimum | model, minimum));
+        statements.issue(s);
+        // the scheme declares that it relies on the model: the same mask now reaches what the profile asks for
+        T.TransitionInput memory input = _transitionInput(T.KIND_UPGRADE);
+        input.relationEntries = new uint8[](1);
+        input.relationMasks = new uint256[](1);
+        input.relationEntries[0] = T.SCH_LINEAGE;
+        input.relationMasks[0] = model;
+        vm.prank(controller);
+        units.transition(unit, input);
+        _depend(s, minimum);
+        vm.prank(assessor);
+        statements.issue(s);
+        assertEq(statements.latestOf(unit, strict, assessor, 6) != bytes32(0), true);
     }
 }

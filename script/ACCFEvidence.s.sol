@@ -2,14 +2,14 @@
 pragma solidity ^0.8.28;
 
 import {Script} from "forge-std/Script.sol";
-import {ACCFTypes as T} from "../assets/erc-9999/contracts/interfaces/ACCFTypes.sol";
-import {ACCFUnitRegistry} from "../assets/erc-9999/contracts/ACCFUnitRegistry.sol";
-import {ACCFProfileRegistry} from "../assets/erc-9999/contracts/ACCFProfileRegistry.sol";
-import {ACCFStatementRegistry} from "../assets/erc-9999/contracts/ACCFStatementRegistry.sol";
-import {ACCFAdapter8419} from "../assets/erc-9999/contracts/adapters/ACCFAdapter8419.sol";
-import {ACCFAdapter8468} from "../assets/erc-9999/contracts/adapters/ACCFAdapter8468.sol";
-import {ACCFAdapter8490} from "../assets/erc-9999/contracts/adapters/ACCFAdapter8490.sol";
-import {ACCFInteractionGate} from "../assets/erc-9999/contracts/examples/ACCFInteractionGate.sol";
+import {ACCFTypes as T} from "../assets/erc-8523/contracts/interfaces/ACCFTypes.sol";
+import {ACCFUnitRegistry} from "../assets/erc-8523/contracts/ACCFUnitRegistry.sol";
+import {ACCFProfileRegistry} from "../assets/erc-8523/contracts/ACCFProfileRegistry.sol";
+import {ACCFStatementRegistry} from "../assets/erc-8523/contracts/ACCFStatementRegistry.sol";
+import {ACCFAdapter8419} from "../assets/erc-8523/contracts/adapters/ACCFAdapter8419.sol";
+import {ACCFAdapter8468} from "../assets/erc-8523/contracts/adapters/ACCFAdapter8468.sol";
+import {ACCFAdapter8490} from "../assets/erc-8523/contracts/adapters/ACCFAdapter8490.sol";
+import {ACCFInteractionGate} from "../assets/erc-8523/contracts/examples/ACCFInteractionGate.sol";
 import {IKYASchemeRegistry} from "../test/vendor/erc-8419/interfaces/IKYASchemeRegistry.sol";
 import {IKYARegistry} from "../test/vendor/erc-8419/interfaces/IKYARegistry.sol";
 import {IKYATypes} from "../test/vendor/erc-8419/interfaces/IKYATypes.sol";
@@ -93,10 +93,10 @@ contract ACCFEvidence is Script {
         dir = string.concat("deployments/", network, "/");
         base = vm.envOr(
             "ACCF_BASE_URI",
-            string("https://raw.githubusercontent.com/garyyang-finchip/ai-cell-completeness/main/assets/erc-9999/examples/")
+            string("https://raw.githubusercontent.com/garyyang-finchip/ai-cell-completeness/main/assets/erc-8523/examples/")
         );
-        commitments = vm.readFile("assets/erc-9999/vectors/commitments.json");
-        manifest = vm.readFile("assets/erc-9999/vectors/manifest.json");
+        commitments = vm.readFile("assets/erc-8523/vectors/commitments.json");
+        manifest = vm.readFile("assets/erc-8523/vectors/manifest.json");
         deployerPk = vm.envUint("DEPLOYER_PK");
         controllerAPk = _derive("controller-a");
         controllerBPk = _derive("controller-b");
@@ -364,6 +364,14 @@ contract ACCFEvidence is Script {
         return IASFBindingRegistry(asfBindings).computeBindingId(vm.addr(controllerAPk), _bindingInput());
     }
 
+    function _bindingExists(bytes32 bindingId) internal view returns (bool) {
+        try IASFBindingRegistry(asfBindings).bindingOf(bindingId) returns (ASFTypes.Binding memory b) {
+            return b.adopter != address(0);
+        } catch {
+            return false;
+        }
+    }
+
     function _assertionId() internal view returns (bytes32) {
         bytes32 subjectKey = keccak256(abi.encode(keccak256("example"), bytes("alpha")));
         return IKYARegistry(kya).latestAssertion(subjectKey, _schemeId(), vm.addr(deployerPk));
@@ -388,37 +396,48 @@ contract ACCFEvidence is Script {
         vm.broadcast(agentAPk);
         units.claimAccount(alpha);
 
-        // an assertion about alpha under a scheme, by the deployer as issuer
+        // an assertion about alpha under a scheme, by the deployer as issuer. Records an earlier run left in
+        // reference registries that are reused are reused as well.
         vm.startBroadcast(deployerPk);
-        IKYATypes.SchemeInput memory scheme;
-        scheme.schemeHash = keccak256("example operator verification scheme");
-        scheme.levelMask = 3;
-        bytes32 schemeId = IKYASchemeRegistry(kyaSchemes).registerScheme(scheme);
-        _expect(schemeId == _schemeId(), "scheme identifier");
-        bytes32 assertion = IKYARegistry(kya).attest(
-            IKYATypes.Subject(keccak256("example"), bytes("alpha")),
-            schemeId,
-            1,
-            keccak256("operator verified"),
-            uint64(block.timestamp + 180 * DAY),
-            "",
-            keccak256("verification evidence")
-        );
-        IASFSpecificationRegistry(asfSpecifications).registerSpecification(
-            keccak256("ACCF evidence run"), SPEC_HASH, "", new bytes32[](0)
-        );
+        bytes32 schemeId = _schemeId();
+        if (!IKYASchemeRegistry(kyaSchemes).schemeExists(schemeId)) {
+            IKYATypes.SchemeInput memory scheme;
+            scheme.schemeHash = keccak256("example operator verification scheme");
+            scheme.levelMask = 3;
+            _expect(IKYASchemeRegistry(kyaSchemes).registerScheme(scheme) == schemeId, "scheme identifier");
+        }
+        bytes32 assertion = _assertionId();
+        if (assertion == bytes32(0)) {
+            assertion = IKYARegistry(kya).attest(
+                IKYATypes.Subject(keccak256("example"), bytes("alpha")),
+                schemeId,
+                1,
+                keccak256("operator verified"),
+                uint64(block.timestamp + 180 * DAY),
+                "",
+                keccak256("verification evidence")
+            );
+        }
+        if (!IASFSpecificationRegistry(asfSpecifications).specificationExists(_specId())) {
+            IASFSpecificationRegistry(asfSpecifications).registerSpecification(
+                keccak256("ACCF evidence run"), SPEC_HASH, "", new bytes32[](0)
+            );
+        }
         vm.stopBroadcast();
 
         // alpha's controller adopts the safety specification and enrolls for self-maintenance records
         vm.startBroadcast(controllerAPk);
-        bytes32 binding = IASFBindingRegistry(asfBindings).adopt(_bindingInput());
-        IAgentMeditation.Policy memory policy;
-        policy.supportedLayers = 0x0f;
-        policy.requiredLayers = 0x01;
-        policy.allowedTriggers = 0x0f;
-        policy.dueWindow = DAY;
-        policy.maxInterval[0] = 30 * DAY;
-        IAgentMeditation(meditation).enroll(_baselineLayers(), policy, address(0), 0);
+        bytes32 binding = _bindingId();
+        if (!_bindingExists(binding)) binding = IASFBindingRegistry(asfBindings).adopt(_bindingInput());
+        if (!IAgentMeditation(meditation).headOf(vm.addr(controllerAPk)).enrolled) {
+            IAgentMeditation.Policy memory policy;
+            policy.supportedLayers = 0x0f;
+            policy.requiredLayers = 0x01;
+            policy.allowedTriggers = 0x0f;
+            policy.dueWindow = DAY;
+            policy.maxInterval[0] = 30 * DAY;
+            IAgentMeditation(meditation).enroll(_baselineLayers(), policy, address(0), 0);
+        }
         vm.stopBroadcast();
 
         _expect(assertion == _assertionId() && binding == _bindingId(), "reference record identifiers");

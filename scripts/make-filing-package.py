@@ -2,14 +2,14 @@
 # SPDX-License-Identifier: CC0-1.0
 """Checks the specification against the files it quotes and builds the ERCs filing package.
 
-    python3 scripts/make-filing-package.py                      the current number, 9999
-    python3 scripts/make-filing-package.py --number N            renumber (used once, from the placeholder)
+    python3 scripts/make-filing-package.py                      the assigned number, 8523
+    python3 scripts/make-filing-package.py --number N            write the package under another number
     python3 scripts/make-filing-package.py --discussions-to URL sets the discussion link
     python3 scripts/make-filing-package.py --check              checks only, writes nothing
 
 The package is written to ercs-pr-package/ and holds exactly what goes to the ERCs
-repository: ERCS/erc-<number>.md and assets/erc-<number>/. PLACEHOLDER names the number
-the files in this repository currently carry.
+repository: ERCS/erc-<number>.md and assets/erc-<number>/. NUMBER names the number
+the files in this repository carry (assigned by the editors; the placeholder was 9999).
 
 Before anything is written the script verifies that
 
@@ -30,9 +30,9 @@ import shutil
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-PLACEHOLDER = "9999"
-SPEC = ROOT / "ERCS" / f"erc-{PLACEHOLDER}.md"
-ASSETS = ROOT / "assets" / f"erc-{PLACEHOLDER}"
+NUMBER = "8523"
+SPEC = ROOT / "ERCS" / f"erc-{NUMBER}.md"
+ASSETS = ROOT / "assets" / f"erc-{NUMBER}"
 DISCUSSION = re.compile(r"^https://ethereum-magicians\.org/t/[^/\s]+/[0-9]+$")
 
 problems = []
@@ -121,14 +121,14 @@ def check_values(text):
 
 
 def check_links(text):
-    linked = set(re.findall(rf"\]\(\.\./assets/eip-{PLACEHOLDER}/([^)]+)\)", text))
+    linked = set(re.findall(rf"\]\(\.\./assets/eip-{NUMBER}/([^)]+)\)", text))
     present = {p.relative_to(ASSETS).as_posix() for p in ASSETS.rglob("*") if p.is_file()}
     for missing in sorted(linked - present):
         problem(f"link to assets/{missing} does not resolve")
     for orphan in sorted(present - linked):
         problem(f"assets/{orphan} is not linked from the specification")
     for target in re.findall(r"\]\(([^)]+)\)", text):
-        if target.startswith(f"../assets/eip-{PLACEHOLDER}/") or target == "../LICENSE.md":
+        if target.startswith(f"../assets/eip-{NUMBER}/") or target == "../LICENSE.md":
             continue
         if re.fullmatch(r"\./eip-[0-9]+\.md", target) or target.startswith("https://www.rfc-editor.org/rfc/"):
             continue
@@ -148,14 +148,14 @@ def renumber(data, number, suffix):
     if suffix not in (".md", ".json", ".sol"):
         return data
     text = data.decode("ascii")
-    text = text.replace(f"assets/eip-{PLACEHOLDER}/", f"assets/eip-{number}/")
-    text = text.replace(f"assets/erc-{PLACEHOLDER}/", f"assets/erc-{number}/")
+    text = text.replace(f"assets/eip-{NUMBER}/", f"assets/eip-{number}/")
+    text = text.replace(f"assets/erc-{NUMBER}/", f"assets/erc-{number}/")
     return text.encode("ascii")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--number", default=PLACEHOLDER, help="ERC number to write (default: the current number)")
+    parser.add_argument("--number", default=NUMBER, help="ERC number to write (default: the current number)")
     parser.add_argument("--discussions-to", help="link to the discussion topic")
     parser.add_argument("--out", default=str(ROOT / "ercs-pr-package"), help="output directory")
     parser.add_argument("--check", action="store_true", help="check only")
@@ -194,7 +194,7 @@ def main():
     for source, relative in sources.items():
         data = renumber(source.read_bytes(), args.number, source.suffix)
         if source == SPEC:
-            spec_text = data.decode("ascii").replace(f"eip: {PLACEHOLDER}\n", f"eip: {args.number}\n", 1)
+            spec_text = data.decode("ascii").replace(f"eip: {NUMBER}\n", f"eip: {args.number}\n", 1)
             if args.discussions_to:
                 spec_text = re.sub(r"^discussions-to: .*$", f"discussions-to: {args.discussions_to}", spec_text, count=1, flags=re.M)
             data = spec_text.encode("ascii")
@@ -206,21 +206,19 @@ def main():
         manifest.append((relative.as_posix(), len(data), hashlib.sha256(data).hexdigest()))
 
     leftovers = []
-    if args.number != PLACEHOLDER:
+    if args.number != NUMBER:
         for relative, _, _ in manifest:
             body = (out / relative).read_text()
-            if f"eip-{PLACEHOLDER}" in body or f"erc-{PLACEHOLDER}" in body or f"eip: {PLACEHOLDER}" in body:
+            if f"eip-{NUMBER}" in body or f"erc-{NUMBER}" in body or f"eip: {NUMBER}" in body:
                 leftovers.append(relative)
     if leftovers:
-        sys.exit("the placeholder number is still present in: " + ", ".join(leftovers))
+        sys.exit("the number of the repository is still present in: " + ", ".join(leftovers))
 
     for relative, size, digest in manifest:
         print(f"{digest[:16]}  {size:>7}  {relative}")
     written = preamble((out / "ERCS" / f"erc-{args.number}.md").read_text())
     print(f"wrote {len(manifest)} files to {out.relative_to(ROOT) if out.is_relative_to(ROOT) else out}")
     print(f"number {written['eip']}, discussions-to {written['discussions-to']}")
-    if written["discussions-to"].endswith("/99999"):
-        print("note: discussions-to is still the placeholder; pass --discussions-to once the topic exists")
 
 
 if __name__ == "__main__":

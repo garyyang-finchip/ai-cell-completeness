@@ -2,11 +2,11 @@
 pragma solidity ^0.8.28;
 
 import {ACCFBase} from "./ACCFBase.sol";
-import {ACCFTypes as T} from "../assets/erc-9999/contracts/interfaces/ACCFTypes.sol";
-import {IACCFEvidenceAdapter} from "../assets/erc-9999/contracts/interfaces/IACCFEvidenceAdapter.sol";
-import {ACCFAdapter8419} from "../assets/erc-9999/contracts/adapters/ACCFAdapter8419.sol";
-import {ACCFAdapter8468} from "../assets/erc-9999/contracts/adapters/ACCFAdapter8468.sol";
-import {ACCFAdapter8490} from "../assets/erc-9999/contracts/adapters/ACCFAdapter8490.sol";
+import {ACCFTypes as T} from "../assets/erc-8523/contracts/interfaces/ACCFTypes.sol";
+import {IACCFEvidenceAdapter} from "../assets/erc-8523/contracts/interfaces/IACCFEvidenceAdapter.sol";
+import {ACCFAdapter8419} from "../assets/erc-8523/contracts/adapters/ACCFAdapter8419.sol";
+import {ACCFAdapter8468} from "../assets/erc-8523/contracts/adapters/ACCFAdapter8468.sol";
+import {ACCFAdapter8490} from "../assets/erc-8523/contracts/adapters/ACCFAdapter8490.sol";
 import {KYASchemeRegistry} from "./vendor/erc-8419/KYASchemeRegistry.sol";
 import {KYARegistry} from "./vendor/erc-8419/KYARegistry.sol";
 import {IKYATypes} from "./vendor/erc-8419/interfaces/IKYATypes.sol";

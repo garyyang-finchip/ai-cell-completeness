@@ -1,6 +1,8 @@
 # Evidence run on Sepolia
 
-The three worked cases of the specification, version 0.1.1, executed on Sepolia (chain 11155111). Every transaction succeeded; each phase checked what it expected before the next one was planned, and the final state was read back and checked again.
+The three worked cases of the specification, version 0.1.2, executed on Sepolia (chain 11155111). Every transaction succeeded; each phase checked what it expected before the next one was planned, and the final state was read back and checked again.
+
+The reference registries of ERC-8419, ERC-8468 and ERC-8490 deployed for the run of version 0.1.1, and the records that run made in them (the verification scheme and assertion, the safety specification and binding, the self-maintenance enrollment), were reused; the manifest library of that run as well, since its code is unchanged. The record of the run of version 0.1.1 is in [sepolia-evidence-0.1.1.md](sepolia-evidence-0.1.1.md).
 
 ## How the run was carried out
 
@@ -10,34 +12,35 @@ Each phase of `script/ACCFEvidence.s.sol` was first executed against a local mir
 
 | Contract | Address |
 | --- | --- |
-| ACCFUnitRegistry | [`0xC8Db64b999A4577Cbaf62CaD314f12da63456ee4`](https://sepolia.etherscan.io/address/0xC8Db64b999A4577Cbaf62CaD314f12da63456ee4) |
-| ACCFProfileRegistry | [`0xdB21d8B442b7B08655B16212C6A2b11b1d159960`](https://sepolia.etherscan.io/address/0xdB21d8B442b7B08655B16212C6A2b11b1d159960) |
-| ACCFStatementRegistry | [`0xE16e7054Dcd4914e9675e79f26A1252FEA64Bdb4`](https://sepolia.etherscan.io/address/0xE16e7054Dcd4914e9675e79f26A1252FEA64Bdb4) |
-| ACCFAdapter8419 | [`0x3F7130a26cbcDEBD8D7CbfDB4bE7203354b7865f`](https://sepolia.etherscan.io/address/0x3F7130a26cbcDEBD8D7CbfDB4bE7203354b7865f) |
-| ACCFAdapter8468 | [`0x3EB410D270a2E13611512bbFf87bAE9d3B91e73F`](https://sepolia.etherscan.io/address/0x3EB410D270a2E13611512bbFf87bAE9d3B91e73F) |
-| ACCFAdapter8490 | [`0xBccb6170E2c111791073F807E8BF42e41D773991`](https://sepolia.etherscan.io/address/0xBccb6170E2c111791073F807E8BF42e41D773991) |
-| ACCFInteractionGate (example consumer) | [`0x568ae0e0dA12417e983563D153A0566C38D96644`](https://sepolia.etherscan.io/address/0x568ae0e0dA12417e983563D153A0566C38D96644) |
+| ACCFUnitRegistry | [`0xE60891306B6a2f72F2744cC15d7EDB694AAbdF54`](https://sepolia.etherscan.io/address/0xE60891306B6a2f72F2744cC15d7EDB694AAbdF54) |
+| ACCFProfileRegistry | [`0x9b5df56D83687fe14FFC21c2b2D8C54F7a87BF46`](https://sepolia.etherscan.io/address/0x9b5df56D83687fe14FFC21c2b2D8C54F7a87BF46) |
+| ACCFStatementRegistry | [`0xc8e307353F65Bd3dC06B52786Ae65627993aC050`](https://sepolia.etherscan.io/address/0xc8e307353F65Bd3dC06B52786Ae65627993aC050) |
+| ACCFAdapter8419 | [`0x6B67B9AdCA39e81ed4897Bb02a092E18b1C15b9d`](https://sepolia.etherscan.io/address/0x6B67B9AdCA39e81ed4897Bb02a092E18b1C15b9d) |
+| ACCFAdapter8468 | [`0x61F45b2B4d39AbFA5AE7c74E094760294c795890`](https://sepolia.etherscan.io/address/0x61F45b2B4d39AbFA5AE7c74E094760294c795890) |
+| ACCFAdapter8490 | [`0xF4E26F75Aebde20c8993C9Be0c272359184cA73B`](https://sepolia.etherscan.io/address/0xF4E26F75Aebde20c8993C9Be0c272359184cA73B) |
+| ACCFInteractionGate (example consumer) | [`0xF4c70466798C3c908D1c46aF3C53A08d49467aa2`](https://sepolia.etherscan.io/address/0xF4c70466798C3c908D1c46aF3C53A08d49467aa2) |
+| ACCFManifestLib (linked, from the run of 0.1.1) | [`0x3c2301F1c7371b1eBa5f9aC38A1F1E2058f2228A`](https://sepolia.etherscan.io/address/0x3c2301F1c7371b1eBa5f9aC38A1F1E2058f2228A) |
+| ACCFGrantLib (linked) | [`0x4192b1e3Db8693942A66A018896c3D72f8648321`](https://sepolia.etherscan.io/address/0x4192b1e3Db8693942A66A018896c3D72f8648321) |
 | ERC-8419 scheme registry (reference) | [`0x193e6C41478Fbb16b7fCfB555DafF545249F807E`](https://sepolia.etherscan.io/address/0x193e6C41478Fbb16b7fCfB555DafF545249F807E) |
 | ERC-8419 registry (reference) | [`0x407515cC23c1f1496C3B82637B555C5439bC5D89`](https://sepolia.etherscan.io/address/0x407515cC23c1f1496C3B82637B555C5439bC5D89) |
 | ERC-8468 specification registry (reference) | [`0x901030F8985a29Ccf914c83102544F9075A7FF33`](https://sepolia.etherscan.io/address/0x901030F8985a29Ccf914c83102544F9075A7FF33) |
 | ERC-8468 binding registry (reference) | [`0xbf68a5996B6a69c0cfc05147A3a9AeF5796a4EBF`](https://sepolia.etherscan.io/address/0xbf68a5996B6a69c0cfc05147A3a9AeF5796a4EBF) |
 | ERC-8490 registry (reference) | [`0x3bF0440d5B95Bef7fEbf449F7c9E1056b507E481`](https://sepolia.etherscan.io/address/0x3bF0440d5B95Bef7fEbf449F7c9E1056b507E481) |
 
-Profile `0x5ce25843363f6278b39f70c5004dfc0866227413ea0b0b8f44f58018e4a332c6` (claims the Baseline Requirements), policy `0x2ba82659c973d6334645805bec7f592bbfc20627e0c940f5d47b4adf5648e505` (one assessor for all three axes, live evidence, active units only). Deployer [`0x4307c00dbF459267d727C28079fB13015C47701B`](https://sepolia.etherscan.io/address/0x4307c00dbF459267d727C28079fB13015C47701B), assessor [`0x3C048BCA48eb73BFC5F2E5616E5F2408E386f071`](https://sepolia.etherscan.io/address/0x3C048BCA48eb73BFC5F2E5616E5F2408E386f071).
+Profile `0xebde64172495b1f6e43ffb411a356b02ab659ff452ff0c542bc11e4ee610d84e` (claims the Baseline Requirements), policy `0xf0e0439a81550f75232fbef1b8ac59a48909bf5cb0909a1074af4f50f7984da0` (one assessor for all three axes, live evidence, active units only). Deployer [`0x4307c00dbF459267d727C28079fB13015C47701B`](https://sepolia.etherscan.io/address/0x4307c00dbF459267d727C28079fB13015C47701B), assessor [`0x3C048BCA48eb73BFC5F2E5616E5F2408E386f071`](https://sepolia.etherscan.io/address/0x3C048BCA48eb73BFC5F2E5616E5F2408E386f071).
 
 ## Phases
 
 | Phase | Transactions | Gas used | Blocks |
 | --- | --- | --- | --- |
-| ACCFReferences.deploy | 7 | 74,817,799 | 12230389 to 12230395 |
-| ACCFEvidence.deploy | 16 | 95,310,824 | 12230720 to 12230735 |
-| caseA1 | 9 | 23,085,707 | 12230746 to 12230756 |
-| caseA2 | 4 | 5,490,690 | 12230763 to 12230767 |
-| caseB1 | 5 | 27,294,693 | 12230776 to 12230780 |
-| caseB2 | 5 | 13,530,407 | 12230787 to 12230794 |
-| caseC1 | 19 | 36,014,388 | 12230807 to 12230836 |
-| caseC2 | 5 | 20,339,583 | 12230844 to 12230848 |
-| total | 70 | 295,884,091 | |
+| ACCFEvidence.deploy | 16 | 93,854,411 | 12234501 to 12234521 |
+| caseA1 | 4 | 17,470,117 | 12234530 to 12234534 |
+| caseA2 | 4 | 5,490,900 | 12234542 to 12234545 |
+| caseB1 | 5 | 27,295,515 | 12234552 to 12234557 |
+| caseB2 | 5 | 13,530,737 | 12234563 to 12234567 |
+| caseC1 | 19 | 36,636,959 | 12234578 to 12234613 |
+| caseC2 | 5 | 20,340,827 | 12234622 to 12234626 |
+| total | 58 | 214,619,466 | |
 
 Sepolia prices new state by the byte, so the gas figures are several times what the same transactions use on a chain without that pricing.
 
@@ -45,10 +48,10 @@ Sepolia prices new state by the byte, so the gas figures are several times what 
 
 | Unit | Unit identifier | State | Manifest version | Boundary version | Control version | Authorization revision | Transitions | Cell-complete |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| alpha | `0x3c7c469910eb39103f91829224963626032ccb325b243b6a9a034db33e00d14d` | active | 2 | 5 | 1 | 3 | 5 | yes |
-| child | `0x0ed1f88b85db998be4c71ba865af6bbad58424c0f264cbc52c0f88c4f5be118f` | retired | 1 | 2 | 1 | 0 | 2 | no |
-| beta | `0x9d028ea8e507c8586a24e21e59e1f8b6b77f543a89dfeb83d10fedf0658db57a` | active | 1 | 3 | 1 | 1 | 4 | yes |
-| group | `0x422fb316a6daf945f73cd5b127f64bd3d7bfd75d1018d8ddde2b33333d29d06f` | active | 1 | 5 | 1 | 0 | 4 | yes |
+| alpha | `0x7bbc5627f9f476f1b8b2f369306b959685a389690cb4a3f76dce8652b695129b` | active | 2 | 5 | 1 | 3 | 5 | yes |
+| child | `0xcbf59355d91ab0f4e822b4425da3581b6b4d6ff7aa126f51c45674db42886878` | retired | 1 | 2 | 1 | 0 | 2 | no |
+| beta | `0x72aebed9fabf02c908cb0f58d2de1acfdda1e5fc0ae0530aad4ac029f0cf0e28` | active | 1 | 3 | 1 | 1 | 4 | yes |
+| group | `0xfccfe4f9f2e6145dfa3fc40163e3638b27d0f12e9038934abb2c82c4d5158d6d` | active | 1 | 5 | 1 | 0 | 4 | yes |
 
 What the run shows, in the order it happened:
 
@@ -56,7 +59,9 @@ What the run shows, in the order it happened:
 - **Case B.** The derivation allowance changed the authorization configuration; the derivation with a grant of 60 reopened every requirement of the parent; the child started with none; the parent and the later successor were assessed; the child was assessed on its own period; the succession moved the capacity claim and retired the child; the successor was assessed again.
 - **Case C.** A group of rank 1 and two memberships; the first member declared itself affected and was reopened; an operator grant for the first member's agent before its assessment; the group assessed on its own boundary. In the interaction, the second member's agent was refused for missing authorization; after the grant it was refused again until the second member was assessed with the grant in place; then it accepted, delivered and the first member acknowledged with a receipt. The second member changed its membership declaration and was reopened and assessed again; the group removed the first member, whose kept declaration reopened it although it reported nothing; group and member were assessed again.
 
-Interaction `0x66478467f7bee9ae894fbd55b110eb476dff28bb9c496f9040867be0ae2bd7d3` ended at stage 4 (receipted).
+Interaction `0x7bf1307387b5ef9a49e1eb99e5409ea6772248918a90247cb152c23f2453dd19` ended at stage 4 (receipted).
+
+After the last block, `isCellComplete` called directly on the Sepolia statement registry under the run's policy returned the same answer for the four units: alpha, beta and the group are cell-complete, the retired child is not.
 
 Grants made in the run expire thirty days after it. From then on the units whose statements depend on the authorization configuration evaluate as not complete, with `AUTHORIZATION_LAPSED`; the table above is the state at the end of the run.
 

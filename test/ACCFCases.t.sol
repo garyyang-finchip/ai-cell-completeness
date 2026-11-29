@@ -2,9 +2,9 @@
 pragma solidity ^0.8.28;
 
 import {ACCFBase} from "./ACCFBase.sol";
-import {ACCFTypes as T} from "../assets/erc-9999/contracts/interfaces/ACCFTypes.sol";
-import {ACCFErrors} from "../assets/erc-9999/contracts/ACCFErrors.sol";
-import {ACCFInteractionGate} from "../assets/erc-9999/contracts/examples/ACCFInteractionGate.sol";
+import {ACCFTypes as T} from "../assets/erc-8523/contracts/interfaces/ACCFTypes.sol";
+import {ACCFErrors} from "../assets/erc-8523/contracts/ACCFErrors.sol";
+import {ACCFInteractionGate} from "../assets/erc-8523/contracts/examples/ACCFInteractionGate.sol";
 
 /// @notice The three worked cases of the specification, end to end.
 contract ACCFCasesTest is ACCFBase {

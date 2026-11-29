@@ -61,7 +61,7 @@ The framework was kept. Four implementation issues were fixed, and each default 
 | --- | --- | --- |
 | A | Approved | The scheme entries add no fourth completeness; a scheme commitment is not a proof of feasibility; what a scheme relies on is declared as a relation or in the statement's mask |
 | B | Approved as Baseline version 1 | The twenty-seven classes keep their numbering and semantics |
-| C | Method approved, table revised | Every class depends on the boundary; seven classes depend on the authorization configuration; the dependencies of a statement are the Baseline minimum, what the assessor adds and the unit's declared relations, closed. The five reopened requirements of Case A are a result of that case, not a rule |
+| C | Method approved, table revised | Every class depends on the boundary; seven classes depend on the authorization configuration; the dependencies of a statement are the Baseline minimum, what the assessor adds and the unit's declared relations, closed. The eight requirements Case A reopens are a result of that case, not a rule |
 | D | Revised | No automatic revival on rollback: every entry has a revision, and a rollback advances it. Static evidence may be reused by an assessor's reconfirmation |
 | E | Approved | Unchanged |
 | F | Approved | A group's statements may cite statements about members or components as evidence |
@@ -75,3 +75,23 @@ The framework was kept. Four implementation issues were fixed, and each default 
 | N | Approved with conditions | Adapter calls: fixed gas allowance, fixed-size answer, range checks, adapter error; an evaluation without enough gas reverts |
 
 Further: dynamic evidence that is not read gives a labelled snapshot and never the state; the evaluation receipt replaces the earlier context digest; the self-replication paragraph treats limits as dimensions chosen in proportion to profile, duties and consequences, requires an intervention path that can be carried out and is accountable without fixing who holds it, and names human approval as one mechanism a high-consequence profile may require.
+
+## Review of 0.1.1 (applied in 0.1.2)
+
+The model of 0.1.1 was accepted. Three implementation issues were fixed and two open questions were settled. The number ERC-8523 was assigned in the same period; the files were renumbered and nothing that depends on the documents changed.
+
+### Implementation fixes
+
+| # | Issue | Fix |
+| --- | --- | --- |
+| R1 | The authorization expiry was a running minimum over every grant ever made under a control version. A renewal or a revocation could not move it, so a unit assessed again after renewing a grant still lapsed at the old expiry | The expiry is the earliest among the grants in force, recomputed at every grant, renewal and revocation. A grant whose expiry has passed cannot be made. The grants in force are bounded at sixteen per unit and kept in a linked library, `ACCFGrantLib`, to stay within the contract size limit |
+| R2 | The lapse check read the authorization bit of a statement's own mask, so a statement that reached the authorization configuration through a declared relation survived the expiry | The check uses the closure, like every other dependency check |
+| R3 | One snapshot anywhere among the statements consulted kept a unit from being cell-complete, including a snapshot the policy's conflict rule passed over | A unit is cell-complete when the overall result is satisfied both with every snapshot at its reported result and with every snapshot counted as undetermined. A snapshot that is the only support still leaves the unit not current; the flag still reports every snapshot consulted |
+
+### Open questions
+
+| # | Question | Answer | Applied as |
+| --- | --- | --- | --- |
+| O1 | Should class 22, the ability to meet obligations, depend on the authorization configuration? | Yes | The resources that can meet an obligation are those the authorized parties can use. Eight classes now depend on the authorization configuration: 6, 12, 16, 17, 18, 19, 22 and 23. Baseline version stays 1 |
+| O2 | May a profile require dependencies beyond the Baseline minimum, met directly or through declared relations? | Yes | The existing `Requirement.dependencies` carries them. Issuance checks the closure of the statement's mask against the requirement's mask, so a relation an entry declares meets the requirement |
+

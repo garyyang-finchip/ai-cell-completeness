@@ -2,8 +2,8 @@
 pragma solidity ^0.8.28;
 
 import {ACCFBase} from "./ACCFBase.sol";
-import {ACCFTypes as T} from "../assets/erc-9999/contracts/interfaces/ACCFTypes.sol";
-import {ACCFErrors} from "../assets/erc-9999/contracts/ACCFErrors.sol";
+import {ACCFTypes as T} from "../assets/erc-8523/contracts/interfaces/ACCFTypes.sol";
+import {ACCFErrors} from "../assets/erc-8523/contracts/ACCFErrors.sol";
 
 contract SupportingAdapter {
     bool internal _supported = true;
@@ -308,9 +308,9 @@ contract ACCFNegativeTest is ACCFBase {
     }
 
     // requirements whose Baseline minimum includes the authorization configuration: classes 6, 12, 16, 17, 18,
-    // 19 and 23
+    // 19, 22 and 23
     uint256 internal constant AUTHZ_BOUND =
-        (1 << 5) | (1 << 11) | (1 << 15) | (1 << 16) | (1 << 17) | (1 << 18) | (1 << 22);
+        (1 << 5) | (1 << 11) | (1 << 15) | (1 << 16) | (1 << 17) | (1 << 18) | (1 << 21) | (1 << 22);
 
     /// 11. A statement prepared for one state is recorded as being about another.
     function test_11_a_statement_is_about_the_state_it_was_prepared_for() public {
@@ -450,6 +450,136 @@ contract ACCFNegativeTest is ACCFBase {
         T.Evaluation memory e = _eval(unit);
         _assertResult(e.overall, T.Result.Satisfied);
         assertEq(e.flags, T.FLAG_EVIDENCE_UNVERIFIED);
+        assertFalse(e.cellComplete);
+    }
+
+    /// 17. A grant renewed before its expiry keeps the old expiry, so that a unit assessed again with the renewed
+    ///     grant cannot be cell-complete after the old expiry.
+    /// The expiry that counts is the earliest among the grants in force: a renewal moves it, and the unit,
+    /// assessed again with the renewed grant, stays cell-complete past the old expiry.
+    function test_17_a_renewed_grant_restores_completeness_past_the_old_expiry() public {
+        address agent = makeAddr("agent");
+        vm.prank(controller);
+        units.setOperator(unit, agent, T.SCOPE_DERIVE, T0 + DAY);
+        _assessEach(assessor, unit);
+        assertTrue(_eval(unit).cellComplete);
+        vm.warp(T0 + DAY / 2);
+        vm.prank(controller);
+        units.setOperator(unit, agent, T.SCOPE_DERIVE, T0 + 30 * DAY);
+        assertEq(units.unitOf(unit).authorizationExpiry, T0 + 30 * DAY);
+        // the renewal changed the authorization configuration: assessed again with it
+        assertFalse(_eval(unit).cellComplete);
+        _assessEach(assessor, unit);
+        vm.warp(T0 + DAY + 1);
+        assertTrue(units.isAuthorized(unit, agent, T.SCOPE_DERIVE));
+        T.Evaluation memory e = _eval(unit);
+        assertTrue(e.cellComplete);
+        assertEq(e.flags, 0);
+        // without a renewal the grant in force lapses as before
+        vm.warp(T0 + 30 * DAY + 1);
+        e = _eval(unit);
+        assertFalse(e.cellComplete);
+        assertEq(e.flags, T.FLAG_AUTHORIZATION_LAPSED);
+    }
+
+    /// 18. The authorization expiry stays at the expiry of a grant that was revoked, or passes over the earlier
+    ///     expiry of another grant in force; or a grant is made that has already ended.
+    function test_18_the_expiry_follows_the_grants_in_force() public {
+        address first = makeAddr("first");
+        address second = makeAddr("second");
+        vm.startPrank(controller);
+        units.setOperator(unit, first, T.SCOPE_DERIVE, T0 + DAY);
+        units.setOperator(unit, second, T.SCOPE_CLAIM, T0 + 5 * DAY);
+        assertEq(units.unitOf(unit).authorizationExpiry, T0 + DAY);
+        // renewing the first grant leaves the second, which ends earlier, as the expiry
+        units.setOperator(unit, first, T.SCOPE_DERIVE, T0 + 30 * DAY);
+        assertEq(units.unitOf(unit).authorizationExpiry, T0 + 5 * DAY);
+        // revoking the second removes its expiry
+        units.setOperator(unit, second, 0, 0);
+        assertEq(units.unitOf(unit).authorizationExpiry, T0 + 30 * DAY);
+        vm.stopPrank();
+        _assessEach(assessor, unit);
+        vm.warp(T0 + 5 * DAY + 1);
+        assertTrue(_eval(unit).cellComplete);
+        // revoking the last grant leaves no expiry at all
+        vm.prank(controller);
+        units.setOperator(unit, first, 0, 0);
+        assertEq(units.unitOf(unit).authorizationExpiry, 0);
+        _assessEach(assessor, unit);
+        vm.warp(T0 + 60 * DAY);
+        assertTrue(_eval(unit).cellComplete);
+        // a grant that has already ended cannot be made
+        vm.prank(controller);
+        vm.expectRevert(ACCFErrors.InvalidExpiry.selector);
+        units.setOperator(unit, first, T.SCOPE_DERIVE, T0 + DAY);
+    }
+
+    /// 19. A statement survives the expiry of a grant because it reaches the authorization configuration only
+    ///     through a declared relation.
+    function test_19_a_lapse_reaches_through_declared_relations() public {
+        // the execution supply declares that it relies on the authorization configuration
+        T.TransitionInput memory input = _transitionInput(T.KIND_UPGRADE);
+        input.relationEntries = new uint8[](1);
+        input.relationMasks = new uint256[](1);
+        input.relationEntries[0] = T.SEC_EXECUTION;
+        input.relationMasks[0] = T.DEP_AUTHORIZATION;
+        vm.startPrank(controller);
+        units.transition(unit, input);
+        units.setOperator(unit, makeAddr("agent"), T.SCOPE_DERIVE, T0 + DAY);
+        vm.stopPrank();
+        // class 1 names the execution supply and the boundary only
+        bytes32 id = _issue(assessor, unit, T.AXIS_INFRASTRUCTURE, 1, T.Result.Satisfied);
+        (bool applicable, uint32 flags) = statements.applicability(id, false);
+        assertTrue(applicable);
+        assertEq(flags, 0);
+        vm.warp(T0 + DAY + 1);
+        (applicable, flags) = statements.applicability(id, false);
+        assertFalse(applicable);
+        assertEq(flags, T.FLAG_AUTHORIZATION_LAPSED);
+    }
+
+    /// 20. A snapshot that the policy's conflict rule passes over keeps a unit from being cell-complete; or a
+    ///     snapshot that is the only support of a requirement makes a unit cell-complete.
+    function test_20_an_unadopted_snapshot_gains_no_veto() public {
+        SupportingAdapter adapter = new SupportingAdapter();
+        bytes32 priority = _policy2(assessor, 7, assessor2, 7, T.MIX_PER_AXIS, T.CONFLICT_PRIORITY);
+        _assessAll(assessor, unit);
+        assertTrue(statements.isCellComplete(unit, priority));
+        // the second assessor disagrees on one requirement, on evidence this policy does not read
+        T.StatementInput memory s = _statement(unit, T.AXIS_PROTOCOL, PROTO, T.Result.NotSatisfied);
+        s.refs = new T.EvidenceRef[](1);
+        s.refs[0] = T.EvidenceRef(address(adapter), address(adapter), keccak256("licence"), bytes32(0), true);
+        vm.prank(assessor2);
+        statements.issue(s);
+        T.Evaluation memory e = statements.evaluate(unit, priority);
+        _assertResult(e.overall, T.Result.Satisfied);
+        assertEq(e.open, 0);
+        // the snapshot is reported, and it does not decide
+        assertEq(e.flags, T.FLAG_EVIDENCE_UNVERIFIED);
+        assertTrue(e.cellComplete);
+
+        // when the snapshot is the support the policy adopts, the unit is not current
+        bytes32 reversed = _policy2(assessor2, 7, assessor, 7, T.MIX_PER_AXIS, T.CONFLICT_PRIORITY);
+        T.StatementInput memory t = _statement(unit, T.AXIS_PROTOCOL, PROTO, T.Result.Satisfied);
+        t.refs = s.refs;
+        vm.prank(assessor2);
+        statements.issue(t);
+        e = statements.evaluate(unit, reversed);
+        _assertResult(e.overall, T.Result.Satisfied);
+        assertEq(e.flags, T.FLAG_EVIDENCE_UNVERIFIED);
+        // the first assessor's verified support still stands behind it
+        assertTrue(e.cellComplete);
+        // a snapshot alone is not enough
+        bytes32 alone = _policy(assessor2, T.MIX_PER_AXIS, T.CONFLICT_PRIORITY, false);
+        _assessAll(assessor2, unit);
+        assertTrue(statements.isCellComplete(unit, alone));
+        T.StatementInput memory v = _statement(unit, T.AXIS_PROTOCOL, PROTO, T.Result.Satisfied);
+        v.refs = s.refs;
+        v.evidenceHash = keccak256("protocol evidence, licence not read");
+        vm.prank(assessor2);
+        statements.issue(v);
+        e = statements.evaluate(unit, alone);
+        _assertResult(e.overall, T.Result.Satisfied);
         assertFalse(e.cellComplete);
     }
 }
