@@ -61,7 +61,7 @@ The script refuses to write the package when an interface quoted in the specific
 
 ## Pull request description
 
-The pull request is [ethereum/ERCs#2237](https://github.com/ethereum/ERCs/pull/2237). Its description, as of 0.1.2, to paste in place of the earlier one (Edit on the first comment of the pull request):
+The pull request is [ethereum/ERCs#2237](https://github.com/ethereum/ERCs/pull/2237). Its description, as of 0.1.3, to paste in place of the earlier one (Edit on the first comment of the pull request):
 
 ```text
 Adds ERC-8523, AI Cell Completeness Framework (ACCF): a verifiable, expiring state
@@ -74,12 +74,11 @@ it survives derivation, migration, succession, repair, upgrade and composition.
 - Requires ERC-165 and ERC-6372. Twelve published ERCs are referenced in the Rationale
   as an informative mapping; none is a dependency.
 - Discussion: https://ethereum-magicians.org/t/erc-8523-ai-cell-completeness-framework-accf/30539
-- Reference repository with 132 tests:
+- Reference repository with 134 tests:
   https://github.com/garyyang-finchip/ai-cell-completeness
 
-Revision 0.1.2: the authorization expiry follows the grants in force; the lapse check
-uses the closure; a snapshot decides only what rests on it; class 22 depends on the
-authorization configuration; profiles can require dependencies met through relations.
+Revision 0.1.3: a statement lapses only when a grant in force at its issuance has
+expired since; expired grants leave the grants in force at the next change.
 ```
 
 ## Updating the pull request with a revision

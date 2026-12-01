@@ -3,7 +3,7 @@
   "adapter8468": "0x0DCd1Bf9A1b36cE34237eEaFef220932846BCD82",
   "adapter8490": "0x9A676e781A523b5d0C0e43731313A708CB607508",
   "alpha": {
-    "authorizationExpiry": 1798517486,
+    "authorizationExpiry": 1798701641,
     "authorizationRevision": 3,
     "boundaryVersion": 5,
     "cellComplete": true,
@@ -15,14 +15,14 @@
     "open": 0,
     "overall": 1,
     "parent": "0x0000000000000000000000000000000000000000000000000000000000000000",
-    "receipt": "0xb563fb270a0a077336f066c61e093579eec170d10e40ddf3aaa07086d2ecbbd6",
+    "receipt": "0x990934fd787a10036a8e2a8b582ee7e3e8c2bbaffd43c0477ba71e57e29d53ff",
     "state": 1,
     "transitions": 5,
     "unitId": "0x534120b47eb8cab1e87b5ebe0ccff686bd7d0b2f9a1c1b67868ad67385251ce2"
   },
   "assessor": "0xb9C7CF4A61ea8AC187238e9489c648957e2Abbc7",
   "beta": {
-    "authorizationExpiry": 1798517486,
+    "authorizationExpiry": 1798701641,
     "authorizationRevision": 1,
     "boundaryVersion": 3,
     "cellComplete": true,
@@ -34,7 +34,7 @@
     "open": 0,
     "overall": 1,
     "parent": "0x0000000000000000000000000000000000000000000000000000000000000000",
-    "receipt": "0xc470ea561e8db0225cef305ad2cc29a2a9cc8ba9dd8562395c6b4676fc6f99a0",
+    "receipt": "0xfb3bef729773ac1b41a9d4ecb9299d5ed1edd5b5777c33aac93d1bcda7483da4",
     "state": 1,
     "transitions": 4,
     "unitId": "0xe880f671c9e4093547e04e6007a45fc6d60e1bd621b3edc4ee0fa0d80bdc8687"
@@ -54,7 +54,7 @@
     "open": 134217727,
     "overall": 0,
     "parent": "0x534120b47eb8cab1e87b5ebe0ccff686bd7d0b2f9a1c1b67868ad67385251ce2",
-    "receipt": "0x80d9d7ec3794483d6f25d31ae929c66e18860ad620a59c3a6d28f57543aac324",
+    "receipt": "0x3166420ed7a295036162627670fa30b601816bb648446b8f998154aa7059324a",
     "state": 5,
     "transitions": 2,
     "unitId": "0xccc44fecf04ed852589cdbbd3c08c229e97d356ac6bb5d91f8b139beb8bfc364"
@@ -74,7 +74,7 @@
     "open": 0,
     "overall": 1,
     "parent": "0x0000000000000000000000000000000000000000000000000000000000000000",
-    "receipt": "0x3f501ca321101081476e4790921b78da999035b4dd46c50159acd43b93fbf545",
+    "receipt": "0xca2477773922ef2abc62d1af0d7eb033ed9a41f345b0a5265a6bdf772c23ec52",
     "state": 1,
     "transitions": 4,
     "unitId": "0x453c4ca4009ddec05d0dc9bce608229282543f1f722fae560c5c812f1f30e91a"

@@ -1,6 +1,6 @@
 # Evidence run on Sepolia, version 0.1.1
 
-This is the record of the run of version 0.1.1. The current run is in [sepolia-evidence.md](sepolia-evidence.md); the contracts below stay on chain and are not used by it.
+This is the record of the run of version 0.1.1. Later runs are in [sepolia-evidence-0.1.2.md](sepolia-evidence-0.1.2.md) and the current one in [sepolia-evidence.md](sepolia-evidence.md); the contracts below stay on chain and are not used by it.
 
 The three worked cases of the specification, version 0.1.1, executed on Sepolia (chain 11155111). Every transaction succeeded; each phase checked what it expected before the next one was planned, and the final state was read back and checked again.
 

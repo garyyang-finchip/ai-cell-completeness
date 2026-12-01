@@ -582,4 +582,57 @@ contract ACCFNegativeTest is ACCFBase {
         _assertResult(e.overall, T.Result.Satisfied);
         assertFalse(e.cellComplete);
     }
+
+    /// 21. A statement lapses because of a grant that had expired before it was issued.
+    /// A statement depends on the grants in force when it was issued. A grant that expired without being revoked
+    /// is no longer in force: a statement made afterwards is not affected by it, and lapses only when a grant in
+    /// force at its issuance expires.
+    function test_21_an_expired_grant_reaches_only_the_statements_issued_while_it_was_in_force() public {
+        vm.startPrank(controller);
+        units.setOperator(unit, makeAddr("short"), T.SCOPE_DERIVE, T0 + DAY);
+        units.setOperator(unit, makeAddr("long"), T.SCOPE_CLAIM, T0 + 10 * DAY);
+        vm.stopPrank();
+        _assessEach(assessor, unit);
+        assertTrue(_eval(unit).cellComplete);
+        // the short grant expires without being revoked: what was assessed with it in force lapses
+        vm.warp(T0 + DAY + 1);
+        T.Evaluation memory e = _eval(unit);
+        assertFalse(e.cellComplete);
+        assertEq(e.flags, T.FLAG_AUTHORIZATION_LAPSED);
+        assertEq(units.unitOf(unit).authorizationExpiry, T0 + 10 * DAY);
+        // assessed again without any change: the expired grant is not in force and does not reach the new statements
+        _assessEach(assessor, unit);
+        e = _eval(unit);
+        assertTrue(e.cellComplete);
+        assertEq(e.flags, 0);
+        // the grant that was in force at their issuance still does
+        vm.warp(T0 + 10 * DAY + 1);
+        e = _eval(unit);
+        assertFalse(e.cellComplete);
+        assertEq(e.flags, T.FLAG_AUTHORIZATION_LAPSED);
+        assertEq(units.unitOf(unit).authorizationExpiry, 0);
+        // with no grant in force, a new assessment stands
+        _assessEach(assessor, unit);
+        assertTrue(_eval(unit).cellComplete);
+        vm.warp(T0 + 60 * DAY);
+        assertTrue(_eval(unit).cellComplete);
+    }
+
+    /// 22. Grants that have expired keep a new grant from being made.
+    function test_22_expired_grants_leave_the_grants_in_force_at_the_next_change() public {
+        vm.startPrank(controller);
+        for (uint256 i = 0; i < 16; ++i) {
+            units.setOperator(unit, address(uint160(0x1000 + i)), T.SCOPE_CLAIM, uint48(T0 + DAY));
+        }
+        vm.warp(T0 + DAY + 1);
+        // sixteen grants made, none in force: a seventeenth operator can be granted
+        units.setOperator(unit, address(0x2000), T.SCOPE_CLAIM, T0 + 5 * DAY);
+        vm.stopPrank();
+        assertEq(units.unitOf(unit).authorizationExpiry, T0 + 5 * DAY);
+        (uint256 scopes, uint48 validUntil) = units.operatorOf(unit, address(0x1000));
+        assertEq(scopes, 0);
+        assertEq(validUntil, 0);
+        assertTrue(units.isAuthorized(unit, address(0x2000), T.SCOPE_CLAIM));
+        assertFalse(units.isAuthorized(unit, address(0x1000), T.SCOPE_CLAIM));
+    }
 }

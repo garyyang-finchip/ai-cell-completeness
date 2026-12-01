@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.1.3 (2026-12-01)
+
+Review revision, from the first external review in the discussion topic (post 4): a grant that expired without being revoked kept lapsing statements made after it.
+
+Fix
+
+- A statement lapses only when a grant in force at its issuance has expired since. A statement whose dependencies include the authorization configuration records the authorization expiry at its issuance (`Statement.authorizationExpiry`, a new field) and stops applying when that expiry passes; a grant that had expired before it was issued does not affect it. The classification no longer reads the unit's expiry, which in 0.1.2 stayed at the expiry of an expired, unrevoked grant and lapsed every later statement until the controller revoked it.
+- The authorization expiry read from `unitOf` is the earliest expiry among the grants in force when it is read: a grant that expires stops counting without any transaction.
+- Grants that have expired leave the grants in force at the next change of the authorization configuration, so they no longer hold one of the sixteen places and cannot block a new operator with `TooManyOperators`.
+- The grant checks of `isAuthorized` and of the registry's own authorization moved into `ACCFGrantLib` with the expiry computation, which keeps the unit registry within the contract size limit (24,439 bytes).
+
+Also
+
+- Things that must not happen 21 and 22 added to the specification, with a test each; both tests fail on 0.1.2.
+- Sections 7.2, 8.1, 8.3 and 9.4 and the type comments state the rule; `IACCFUnits.setOperator` says that expired grants leave the grants in force.
+
+Numbers: 134 tests; interface identifiers unchanged.
+
+Evidence: the three worked cases ran on Sepolia with the code of this version, 58 transactions, all successful, on new contracts; the reference registries, their records and the manifest library were reused. See `docs/sepolia-evidence.md`; the earlier runs stay recorded in `docs/sepolia-evidence-0.1.2.md`, `docs/sepolia-evidence-0.1.1.md` and `deployments/sepolia/v0.1.2/`, `deployments/sepolia/v0.1.1/`.
+
 ## 0.1.2 (2026-11-29)
 
 Number assigned: ERC-8523. The specification is `ERCS/erc-8523.md` and its assets are in `assets/erc-8523/`; the discussion topic is "ERC-8523: AI Cell Completeness Framework (ACCF)". Review revision: the model of 0.1.1 is unchanged; three implementation issues are fixed and two open questions are answered.

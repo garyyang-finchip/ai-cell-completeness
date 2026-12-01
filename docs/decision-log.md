@@ -95,3 +95,13 @@ The model of 0.1.1 was accepted. Three implementation issues were fixed and two 
 | O1 | Should class 22, the ability to meet obligations, depend on the authorization configuration? | Yes | The resources that can meet an obligation are those the authorized parties can use. Eight classes now depend on the authorization configuration: 6, 12, 16, 17, 18, 19, 22 and 23. Baseline version stays 1 |
 | O2 | May a profile require dependencies beyond the Baseline minimum, met directly or through declared relations? | Yes | The existing `Requirement.dependencies` carries them. Issuance checks the closure of the statement's mask against the requirement's mask, so a relation an entry declares meets the requirement |
 
+## Review in the discussion topic (applied in 0.1.3)
+
+The first external review, post 4 of the topic, found that the fix R1 of 0.1.2 was incomplete.
+
+| # | Issue | Fix |
+| --- | --- | --- |
+| E1 | A grant that expired without being revoked stayed among the grants in force, so the unit's authorization expiry stayed in the past. The classification compared that expiry with the time of the evaluation, not with the statement's issuance, so every statement whose closure reached the authorization configuration lapsed, including statements made after the grant expired, until the controller revoked it. Sixteen expired grants also blocked a new operator | A statement lapses only when a grant in force at its issuance has expired since: it records the authorization expiry at its issuance and is checked against that. The expiry read from the unit is computed over the grants in force when it is read. Expired grants leave the grants in force at the next change of the authorization configuration |
+
+Counterexamples considered: a statement whose closure relies on a grant that expired before its issuance. Such a grant was not in force when the assessor assessed the unit, so it was not part of the authorization the statement relied on; while the statement applies, the authorization revision is unchanged, so the grants it was issued against are the ones still recorded. No counterexample was found, and the reviewer's rule was adopted as proposed.
+

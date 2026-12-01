@@ -4,7 +4,7 @@ ERC-8523, draft. An AI unit, which may be an agent, a robot or another independe
 
 The state is never stored. A consumer derives it, under its own stated policy, from attributable statements that expire, can be revoked, and stop applying when the part of the unit they depend on changes. A derived unit, a successor, an upgraded unit and a group each establish the state on their own record.
 
-- Specification: [ERCS/erc-8523.md](ERCS/erc-8523.md), version 0.1.2
+- Specification: [ERCS/erc-8523.md](ERCS/erc-8523.md), version 0.1.3
 - Discussion: [Ethereum Magicians](https://ethereum-magicians.org/t/erc-8523-ai-cell-completeness-framework-accf/30539)
 - Pull request: [ethereum/ERCs#2237](https://github.com/ethereum/ERCs/pull/2237), from the branch [garyyang-finchip/ERCs:add-erc-ai-cell-completeness](https://github.com/garyyang-finchip/ERCs/tree/add-erc-ai-cell-completeness) ([steps](docs/filing-runbook.md))
 - Changes: [CHANGELOG.md](CHANGELOG.md); decisions and review rulings: [docs/decision-log.md](docs/decision-log.md)
@@ -20,7 +20,7 @@ The state is never stored. A consumer derives it, under its own stated policy, f
 | `assets/erc-8523/examples/` | Documents of the three worked cases |
 | `assets/erc-8523/vectors/` | Vectors computed outside Solidity and replayed against the contracts |
 | `assets/erc-8523/reference-mapping.json` | Informative mapping of twelve published ERCs to the functions the Baseline asks for |
-| `test/` | 132 Foundry tests in seven suites |
+| `test/` | 134 Foundry tests in seven suites |
 | `test/vendor/` | Reference registries of ERC-8419, ERC-8468 and ERC-8490, unchanged, for the adapter tests |
 | `script/`, `scripts/` | Evidence run, setup, filing-package generator |
 | `tools/` | Document commitments, schema checks, the economic rules, vector generation |
@@ -41,7 +41,7 @@ The state is never stored. A consumer derives it, under its own stated policy, f
 
 ```sh
 bash scripts/setup.sh                      # fetches forge-std
-forge test                                 # 132 tests
+forge test                                 # 134 tests
 
 cd tools && npm ci && cd ..
 forge build && node tools/accf.mjs check   # examples against schemas, vectors and the economic rules
@@ -59,33 +59,33 @@ Foundry 1.5 or later, Node 20 or later and Python 3.10 or later are enough. Scri
 | `ACCFProfiles.t.sol` | 13 | The Baseline class table, refusal of profiles that leave a class out or weaken one, conditional requirements, profiles without the Baseline |
 | `ACCFStatements.t.sol` | 28 | Issuance rules including the expected digest and dependencies a profile requires through relations, revocation, expiry, methods, operating states, the conjunction, the three mixing modes and the three conflict rules, policies, the evaluation receipt |
 | `ACCFCases.t.sol` | 8 | The three worked cases end to end, including the interaction with a recorded refusal |
-| `ACCFNegative.t.sol` | 22 | The twenty things that must not happen, one test per group, and two related cases |
+| `ACCFNegative.t.sol` | 24 | The twenty-two things that must not happen, one test per group, and two related cases |
 | `ACCFAdapters.t.sol` | 15 | The three adapters against the reference registries of the ERCs they read; lapses outside the manifest; dynamic and static references; adapter isolation (gas, answer size, range) and independence from the caller's gas |
 | `ACCFVectors.t.sol` | 6 | Constants, class table, manifest roots, revisions, closures, dependency digests before and after an upgrade and a rollback, and interface identifiers against the vectors |
 
 ## Evidence run
 
-`bash scripts/evidence-run.sh <anvil|sepolia>` runs the three worked cases on a network in eight phases and writes `deployments/<network>/evidence.json`. The script and every phase first check that the endpoint serves the chain the network name stands for. Each phase checks what it expects; the last one reads everything back from the chain and checks it again. Reference registries recorded in `deployments/<network>/references.json` are reused when their code is on the chain. The run of version 0.1.2 was rehearsed on a fresh local chain: 71 transactions, about 60 million gas without state-creation pricing, of which 11 million deploy the reference registries. A run on a chain where an earlier run left its records reuses them as well. See [docs/sepolia-runbook.md](docs/sepolia-runbook.md).
+`bash scripts/evidence-run.sh <anvil|sepolia>` runs the three worked cases on a network in eight phases and writes `deployments/<network>/evidence.json`. The script and every phase first check that the endpoint serves the chain the network name stands for. Each phase checks what it expects; the last one reads everything back from the chain and checks it again. Reference registries recorded in `deployments/<network>/references.json` are reused when their code is on the chain. The run of version 0.1.3 was rehearsed on a fresh local chain: 71 transactions, about 61 million gas without state-creation pricing, of which 11 million deploy the reference registries. A run on a chain where an earlier run left its records reuses them as well. See [docs/sepolia-runbook.md](docs/sepolia-runbook.md).
 
 ## Deployments
 
-Version 0.1.2 on Sepolia:
+Version 0.1.3 on Sepolia:
 
 | Contract | Address |
 | --- | --- |
-| ACCFUnitRegistry | `0xE60891306B6a2f72F2744cC15d7EDB694AAbdF54` |
-| ACCFProfileRegistry | `0x9b5df56D83687fe14FFC21c2b2D8C54F7a87BF46` |
-| ACCFStatementRegistry | `0xc8e307353F65Bd3dC06B52786Ae65627993aC050` |
+| ACCFUnitRegistry | `0xBDdA2eeb6759F476844C681218138b8e9AbeDC64` |
+| ACCFProfileRegistry | `0xD61ee87695CBCFf7a3B450Ab57a0f89b44c802aF` |
+| ACCFStatementRegistry | `0xf956ae3E42BA243d643ab390163a8d20B1591f52` |
 | ACCFManifestLib (linked) | `0x3c2301F1c7371b1eBa5f9aC38A1F1E2058f2228A` |
-| ACCFGrantLib (linked) | `0x4192b1e3Db8693942A66A018896c3D72f8648321` |
-| ACCFAdapter8419 | `0x6B67B9AdCA39e81ed4897Bb02a092E18b1C15b9d` |
-| ACCFAdapter8468 | `0x61F45b2B4d39AbFA5AE7c74E094760294c795890` |
-| ACCFAdapter8490 | `0xF4E26F75Aebde20c8993C9Be0c272359184cA73B` |
-| ACCFInteractionGate (example consumer) | `0xF4c70466798C3c908D1c46aF3C53A08d49467aa2` |
+| ACCFGrantLib (linked) | `0x039A551961e0304c431bc254aa16Fba712E45D45` |
+| ACCFAdapter8419 | `0xddfb95382B67004d3BBA697D95c68065571f13f9` |
+| ACCFAdapter8468 | `0xa9E5FE4eD37F9e6fdf5B083B5F7BF1C0355b7c73` |
+| ACCFAdapter8490 | `0xB7c01ca2DA65dAC94fA97C8005884919CD266773` |
+| ACCFInteractionGate (example consumer) | `0x9aC1f06802eDA37439Fd61b3803FF9169E84541E` |
 
-The evidence run of version 0.1.2 on Sepolia, 58 transactions, all successful, with the state read back at the end: [docs/sepolia-evidence.md](docs/sepolia-evidence.md). The reference registries of ERC-8419, ERC-8468 and ERC-8490 it used are in [deployments/sepolia/references.json](deployments/sepolia/references.json).
+The evidence run of version 0.1.3 on Sepolia, 58 transactions, all successful, with the state read back at the end: [docs/sepolia-evidence.md](docs/sepolia-evidence.md). The reference registries of ERC-8419, ERC-8468 and ERC-8490 it used are in [deployments/sepolia/references.json](deployments/sepolia/references.json).
 
-The contracts of version 0.1.1 stay on Sepolia as history: unit registry `0xC8Db64b999A4577Cbaf62CaD314f12da63456ee4`, profile registry `0xdB21d8B442b7B08655B16212C6A2b11b1d159960`, statement registry `0xE16e7054Dcd4914e9675e79f26A1252FEA64Bdb4`; their run is recorded in [docs/sepolia-evidence-0.1.1.md](docs/sepolia-evidence-0.1.1.md) and [deployments/sepolia/v0.1.1/](deployments/sepolia/v0.1.1/).
+The contracts of earlier versions stay on Sepolia as history. Version 0.1.2: unit registry `0xE60891306B6a2f72F2744cC15d7EDB694AAbdF54`, statement registry `0xc8e307353F65Bd3dC06B52786Ae65627993aC050`, recorded in [docs/sepolia-evidence-0.1.2.md](docs/sepolia-evidence-0.1.2.md) and [deployments/sepolia/v0.1.2/](deployments/sepolia/v0.1.2/). Version 0.1.1: unit registry `0xC8Db64b999A4577Cbaf62CaD314f12da63456ee4`, statement registry `0xE16e7054Dcd4914e9675e79f26A1252FEA64Bdb4`, recorded in [docs/sepolia-evidence-0.1.1.md](docs/sepolia-evidence-0.1.1.md) and [deployments/sepolia/v0.1.1/](deployments/sepolia/v0.1.1/).
 
 ## License
 
