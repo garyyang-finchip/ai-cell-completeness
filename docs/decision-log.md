@@ -105,3 +105,14 @@ The first external review, post 4 of the topic, found that the fix R1 of 0.1.2 w
 
 Counterexamples considered: a statement whose closure relies on a grant that expired before its issuance. Such a grant was not in force when the assessor assessed the unit, so it was not part of the authorization the statement relied on; while the statement applies, the authorization revision is unchanged, so the grants it was issued against are the ones still recorded. No counterexample was found, and the reviewer's rule was adopted as proposed.
 
+## Review in the discussion topic (applied in 0.1.4)
+
+Post 7 of the topic found that a policy could not bound the age of what a statement reports.
+
+| # | Issue | Change |
+| --- | --- | --- |
+| E2 | The maximum age of a policy runs from the statement's issuance. Issuance accepts any observation window that has ended, so a statement issued today about a quarter that ended six months ago passed a 30-day maximum age, and no policy could refuse it on that ground | Window limits: a policy names requirements and a bound on the time since the end of the observation window; for those requirements an older window does not count and is flagged `STALE`. Set per requirement, since one statement may cover requirements that age differently, such as the stated accounting method of class 20 and the surplus of class 21 over the same window. No default |
+
+Alternatives considered: a bound on the observation window at issuance, which would refuse statements about past periods that are true and useful to a consumer that asks for less; a single bound per policy, which would force a consumer to choose between the bound it wants for a surplus and the one it wants for health over recent operation; a bound per axis, which cannot tell class 20 from class 21. The reviewer's proposal, a separate age for class 21 measured from the end of the window, is the case the per-requirement limit was built around.
+
+Post 8 of the topic proposed an external verification profile under ERC-8404 that would recompute the derived view off chain under a pinned policy, as an answer to question 7 of the first post. It is a discussion item and needs no change to the draft: the policy is immutable, the inputs of a view are named in section 9.2 and the receipt of section 9.3 commits to them, and the draft takes no dependency on another proposal.

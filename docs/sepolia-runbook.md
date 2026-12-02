@@ -16,7 +16,7 @@ The evidence run executes the three worked cases of the specification on Sepolia
 | `caseC2` | 5 | The second member changes its membership declaration and is assessed again; the group removes the first member, whose kept declaration applies; group and member are assessed again |
 | `report` | 0 | Reads the final state back from the chain, checks it, writes `deployments/sepolia/evidence.json` |
 
-Seventy-one transactions in the rehearsal of version 0.1.3 on a fresh local chain, about 61 million gas without state-creation pricing, 11 million of it for the reference registries. On Sepolia the reference registries cost seven times their local gas. The driver funds every account for about eight times the rehearsal figures and prints the resulting budget before it sends anything.
+Seventy-one transactions in the rehearsal of version 0.1.4 on a fresh local chain, about 61 million gas without state-creation pricing, 11 million of it for the reference registries. On Sepolia the reference registries cost seven times their local gas. The driver funds every account for about eight times the rehearsal figures and prints the resulting budget before it sends anything.
 
 Before anything else the driver, and then every phase, checks that the endpoint serves the chain the network name stands for: 11155111 for `sepolia`, 31337 for `anvil`. Another name needs `EXPECTED_CHAIN_ID`.
 
@@ -75,6 +75,6 @@ export RPC_URL=http://127.0.0.1:8545
 bash scripts/evidence-run.sh anvil
 ```
 
-`deployments/anvil/evidence.json` in this repository is the report of the rehearsal of version 0.1.3 on a fresh chain. Running the command a second time on the same chain exercises the reuse of reference registries and of the records in them.
+`deployments/anvil/evidence.json` in this repository is the report of the rehearsal of version 0.1.4 on a fresh chain. Running the command a second time on the same chain exercises the reuse of reference registries and of the records in them.
 
 Authorizations granted in the run expire after thirty days. After that, the units whose statements depend on the authorization configuration evaluate as not complete, with `AUTHORIZATION_LAPSED`; that is the intended behavior, and `evidence.json` records the state at the end of the run.

@@ -4,7 +4,7 @@ ERC-8523, draft. An AI unit, which may be an agent, a robot or another independe
 
 The state is never stored. A consumer derives it, under its own stated policy, from attributable statements that expire, can be revoked, and stop applying when the part of the unit they depend on changes. A derived unit, a successor, an upgraded unit and a group each establish the state on their own record.
 
-- Specification: [ERCS/erc-8523.md](ERCS/erc-8523.md), version 0.1.3
+- Specification: [ERCS/erc-8523.md](ERCS/erc-8523.md), version 0.1.4
 - Discussion: [Ethereum Magicians](https://ethereum-magicians.org/t/erc-8523-ai-cell-completeness-framework-accf/30539)
 - Pull request: [ethereum/ERCs#2237](https://github.com/ethereum/ERCs/pull/2237), from the branch [garyyang-finchip/ERCs:add-erc-ai-cell-completeness](https://github.com/garyyang-finchip/ERCs/tree/add-erc-ai-cell-completeness) ([steps](docs/filing-runbook.md))
 - Changes: [CHANGELOG.md](CHANGELOG.md); decisions and review rulings: [docs/decision-log.md](docs/decision-log.md)
@@ -20,7 +20,7 @@ The state is never stored. A consumer derives it, under its own stated policy, f
 | `assets/erc-8523/examples/` | Documents of the three worked cases |
 | `assets/erc-8523/vectors/` | Vectors computed outside Solidity and replayed against the contracts |
 | `assets/erc-8523/reference-mapping.json` | Informative mapping of twelve published ERCs to the functions the Baseline asks for |
-| `test/` | 134 Foundry tests in seven suites |
+| `test/` | 137 Foundry tests in seven suites |
 | `test/vendor/` | Reference registries of ERC-8419, ERC-8468 and ERC-8490, unchanged, for the adapter tests |
 | `script/`, `scripts/` | Evidence run, setup, filing-package generator |
 | `tools/` | Document commitments, schema checks, the economic rules, vector generation |
@@ -41,7 +41,7 @@ The state is never stored. A consumer derives it, under its own stated policy, f
 
 ```sh
 bash scripts/setup.sh                      # fetches forge-std
-forge test                                 # 134 tests
+forge test                                 # 137 tests
 
 cd tools && npm ci && cd ..
 forge build && node tools/accf.mjs check   # examples against schemas, vectors and the economic rules
@@ -57,15 +57,15 @@ Foundry 1.5 or later, Node 20 or later and Python 3.10 or later are enough. Scri
 | --- | --- | --- |
 | `ACCFUnits.t.sol` | 40 | Cell Records, manifest entries, revisions, declared relations and root, dependency digests, transition rules and the scope of every change, operators and the bound on grants in force, authorization revision and expiry, control change and recovery, account approvals, exclusive claims, derivation limits, succession, membership and its kept declaration |
 | `ACCFProfiles.t.sol` | 13 | The Baseline class table, refusal of profiles that leave a class out or weaken one, conditional requirements, profiles without the Baseline |
-| `ACCFStatements.t.sol` | 28 | Issuance rules including the expected digest and dependencies a profile requires through relations, revocation, expiry, methods, operating states, the conjunction, the three mixing modes and the three conflict rules, policies, the evaluation receipt |
+| `ACCFStatements.t.sol` | 30 | Issuance rules including the expected digest and dependencies a profile requires through relations, revocation, expiry, methods, operating states, window limits per requirement, the conjunction, the three mixing modes and the three conflict rules, policies, the evaluation receipt |
 | `ACCFCases.t.sol` | 8 | The three worked cases end to end, including the interaction with a recorded refusal |
-| `ACCFNegative.t.sol` | 24 | The twenty-two things that must not happen, one test per group, and two related cases |
+| `ACCFNegative.t.sol` | 25 | The twenty-three things that must not happen, one test per group, and two related cases |
 | `ACCFAdapters.t.sol` | 15 | The three adapters against the reference registries of the ERCs they read; lapses outside the manifest; dynamic and static references; adapter isolation (gas, answer size, range) and independence from the caller's gas |
 | `ACCFVectors.t.sol` | 6 | Constants, class table, manifest roots, revisions, closures, dependency digests before and after an upgrade and a rollback, and interface identifiers against the vectors |
 
 ## Evidence run
 
-`bash scripts/evidence-run.sh <anvil|sepolia>` runs the three worked cases on a network in eight phases and writes `deployments/<network>/evidence.json`. The script and every phase first check that the endpoint serves the chain the network name stands for. Each phase checks what it expects; the last one reads everything back from the chain and checks it again. Reference registries recorded in `deployments/<network>/references.json` are reused when their code is on the chain. The run of version 0.1.3 was rehearsed on a fresh local chain: 71 transactions, about 61 million gas without state-creation pricing, of which 11 million deploy the reference registries. A run on a chain where an earlier run left its records reuses them as well. See [docs/sepolia-runbook.md](docs/sepolia-runbook.md).
+`bash scripts/evidence-run.sh <anvil|sepolia>` runs the three worked cases on a network in eight phases and writes `deployments/<network>/evidence.json`. The script and every phase first check that the endpoint serves the chain the network name stands for. Each phase checks what it expects; the last one reads everything back from the chain and checks it again. Reference registries recorded in `deployments/<network>/references.json` are reused when their code is on the chain. The run of version 0.1.4 was rehearsed on a fresh local chain: 71 transactions, about 61 million gas without state-creation pricing, of which 11 million deploy the reference registries. A run on a chain where an earlier run left its records reuses them as well. See [docs/sepolia-runbook.md](docs/sepolia-runbook.md).
 
 ## Deployments
 

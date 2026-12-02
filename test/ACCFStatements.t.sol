@@ -292,6 +292,67 @@ contract ACCFStatementsTest is ACCFBase {
         assertTrue(statements.isCellComplete(unit, policyId));
     }
 
+    function test_policy_can_limit_the_age_of_observation_windows_per_requirement() public {
+        T.PolicyInput memory p = _policyInput(T.MIX_SINGLE_ASSESSOR, T.CONFLICT_UNDETERMINED, false);
+        p.assessors = new T.AssessorRule[](1);
+        p.assessors[0] = T.AssessorRule(assessor, 7);
+        // the economic axis within a year, requirement 20 within 60 days and, named again, within 30 days
+        p.windowLimits = new T.WindowLimit[](3);
+        p.windowLimits[0] = T.WindowLimit(ECON, 365 * DAY);
+        p.windowLimits[1] = T.WindowLimit(uint256(1) << 20, 60 * DAY);
+        p.windowLimits[2] = T.WindowLimit((uint256(1) << 20) | (uint256(1) << 22), 30 * DAY);
+        bytes32 limited = statements.registerPolicy(p);
+        T.Policy memory stored = statements.policyOf(limited);
+        assertEq(stored.windowLimits.length, 3);
+        assertEq(stored.windowLimits[1].requirements, uint256(1) << 20);
+        assertEq(stored.windowLimits[1].maxAge, 60 * DAY);
+
+        _assessAll(assessor, unit); // windows end at T0
+        vm.warp(T0 + 30 * DAY);
+        assertTrue(statements.isCellComplete(unit, limited));
+        // the smallest limit that names a requirement applies to it
+        vm.warp(T0 + 30 * DAY + 1);
+        T.Evaluation memory e = statements.evaluate(unit, limited);
+        assertFalse(e.cellComplete);
+        assertEq(e.flags, T.FLAG_STALE);
+        assertEq(e.open, (uint256(1) << 20) | (uint256(1) << 22));
+        _assertResult(e.axes[0], T.Result.Satisfied);
+        _assertResult(e.axes[1], T.Result.Satisfied);
+        _assertResult(e.axes[2], T.Result.Undetermined);
+        // the statements themselves still apply
+        assertTrue(statements.isCellComplete(unit, policyId));
+        (bool applicable,) = statements.applicability(statements.latestOf(unit, profileId, assessor, 20), false);
+        assertTrue(applicable);
+    }
+
+    function test_policy_refuses_malformed_window_limits() public {
+        T.PolicyInput memory p = _policyInput(T.MIX_SINGLE_ASSESSOR, T.CONFLICT_UNDETERMINED, false);
+        p.assessors = new T.AssessorRule[](1);
+        p.assessors[0] = T.AssessorRule(assessor, 7);
+        p.windowLimits = new T.WindowLimit[](1);
+        p.windowLimits[0] = T.WindowLimit(0, 30 * DAY);
+        vm.expectRevert(ACCFErrors.InvalidPolicy.selector); // names no requirement
+        statements.registerPolicy(p);
+        p.windowLimits[0] = T.WindowLimit(uint256(1) << 27, 30 * DAY);
+        vm.expectRevert(ACCFErrors.InvalidPolicy.selector); // names a requirement the profile does not have
+        statements.registerPolicy(p);
+        p.windowLimits[0] = T.WindowLimit(uint256(1) << 20, 0);
+        vm.expectRevert(ACCFErrors.InvalidPolicy.selector); // no bound
+        statements.registerPolicy(p);
+        p.windowLimits = new T.WindowLimit[](9);
+        for (uint256 i = 0; i < 9; ++i) {
+            p.windowLimits[i] = T.WindowLimit(uint256(1) << i, 30 * DAY);
+        }
+        vm.expectRevert(ACCFErrors.InvalidPolicy.selector); // more than eight
+        statements.registerPolicy(p);
+        T.WindowLimit[] memory eight = new T.WindowLimit[](8);
+        for (uint256 i = 0; i < 8; ++i) {
+            eight[i] = p.windowLimits[i];
+        }
+        p.windowLimits = eight;
+        statements.registerPolicy(p); // eight are accepted
+    }
+
     function test_policy_can_restrict_methods() public {
         T.PolicyInput memory p = _policyInput(T.MIX_SINGLE_ASSESSOR, T.CONFLICT_UNDETERMINED, false);
         p.assessors = new T.AssessorRule[](1);

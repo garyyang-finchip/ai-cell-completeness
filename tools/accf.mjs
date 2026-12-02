@@ -651,11 +651,12 @@ function buildExamples() {
     assessors: [{ assessor: ADDR.assessor, axes: AXES }],
     methods: [],
     maxAge: 0,
+    windowLimits: [{ requirements: [20], maxAge: 90 * 86400 }],
     mixing: "single-assessor",
     conflictRule: "undetermined",
     acceptedStates: ["active"],
     liveEvidence: true,
-    note: "One assessor has to support all three axes. A statement whose referenced record lapsed does not support. A relying party fixes the policy identifier before it relies on an evaluation; accepting a state other than active is not readiness.",
+    note: "One assessor has to support all three axes. A statement whose referenced record lapsed does not support. For the surplus requirement, Class 21, the observation window has to have ended within 90 days. A relying party fixes the policy identifier before it relies on an evaluation; accepting a state other than active is not readiness.",
   };
 
   // Case A: assessment, upgrade, reassessment. The lineage scheme declares that it relies on the model

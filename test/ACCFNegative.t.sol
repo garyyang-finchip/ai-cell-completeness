@@ -635,4 +635,53 @@ contract ACCFNegativeTest is ACCFBase {
         assertTrue(units.isAuthorized(unit, address(0x2000), T.SCOPE_CLAIM));
         assertFalse(units.isAuthorized(unit, address(0x1000), T.SCOPE_CLAIM));
     }
+
+    /// 23. A statement counts for a requirement although its observation window ended longer ago than the policy
+    /// accepts for that requirement.
+    /// The age of a statement runs from its issuance, the age of what it reports from the end of its window. A
+    /// statement issued today about a period that ended long ago is new, and what it reports is old.
+    function test_23_a_window_older_than_the_policy_accepts_does_not_count_for_that_requirement() public {
+        // Class 21 is requirement 20 of the test profile; the policy accepts a window that ended up to 90 days ago
+        T.PolicyInput memory p = _policyInput(T.MIX_SINGLE_ASSESSOR, T.CONFLICT_UNDETERMINED, false);
+        p.assessors = new T.AssessorRule[](1);
+        p.assessors[0] = T.AssessorRule(assessor, 7);
+        p.maxAge = 30 * DAY;
+        p.windowLimits = new T.WindowLimit[](1);
+        p.windowLimits[0] = T.WindowLimit(uint256(1) << 20, 90 * DAY);
+        bytes32 limited = statements.registerPolicy(p);
+
+        _issue(assessor, unit, T.AXIS_INFRASTRUCTURE, INFRA, T.Result.Satisfied);
+        _issue(assessor, unit, T.AXIS_PROTOCOL, PROTO, T.Result.Satisfied);
+        // issued today about a period that ended 180 days ago
+        T.StatementInput memory s = _statement(unit, T.AXIS_ECONOMIC, ECON, T.Result.Satisfied);
+        s.observedFrom = T0 - 270 * DAY;
+        s.observedTo = T0 - 180 * DAY;
+        vm.prank(assessor);
+        statements.issue(s);
+
+        // the statement is new, so the age of statements does not stop it; its window is too old for requirement 20
+        T.Evaluation memory e = statements.evaluate(unit, limited);
+        assertFalse(e.cellComplete);
+        assertEq(e.flags, T.FLAG_STALE);
+        assertEq(e.open, uint256(1) << 20);
+        _assertResult(e.axes[2], T.Result.Undetermined);
+        // it still counts for the other requirements it covers, and for a consumer that sets no such limit
+        assertTrue(statements.isCellComplete(unit, policyId));
+
+        // a statement about a period that ended 89 days ago counts, until that period is older than 90 days
+        s = _statement(unit, T.AXIS_ECONOMIC, uint256(1) << 20, T.Result.Satisfied);
+        s.observedFrom = T0 - 179 * DAY;
+        s.observedTo = T0 - 89 * DAY;
+        vm.prank(assessor);
+        statements.issue(s);
+        assertTrue(statements.isCellComplete(unit, limited));
+        vm.warp(T0 + DAY);
+        assertTrue(statements.isCellComplete(unit, limited));
+        vm.warp(T0 + DAY + 1);
+        e = statements.evaluate(unit, limited);
+        assertFalse(e.cellComplete);
+        assertEq(e.flags, T.FLAG_STALE);
+        assertEq(e.open, uint256(1) << 20);
+        assertTrue(statements.isCellComplete(unit, policyId));
+    }
 }

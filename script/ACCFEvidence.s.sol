@@ -310,6 +310,9 @@ contract ACCFEvidence is Script {
         p.conflictRule = T.CONFLICT_UNDETERMINED;
         p.acceptedStates = uint8(1) << uint8(T.OperatingState.Active);
         p.liveEvidence = true;
+        // the surplus requirement, Class 21, counts only on a window that ended within 90 days
+        p.windowLimits = new T.WindowLimit[](1);
+        p.windowLimits[0] = T.WindowLimit(uint256(1) << 20, 90 days);
         p.contentHash = _doc("policy");
         p.uri = _uri("policy");
         policyId = statements.registerPolicy(p);

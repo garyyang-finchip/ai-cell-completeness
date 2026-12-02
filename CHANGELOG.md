@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.1.4 (2026-12-02)
+
+Review revision, from post 7 of the discussion topic: the maximum age of a policy runs from a statement's issuance, so a statement issued today about a period that ended long ago passes it.
+
+Change
+
+- A policy MAY set **window limits**: for requirements it names, the longest time since the end of a statement's observation window that it accepts. For those requirements, a statement whose window ended longer ago does not count and is flagged `STALE`; for the other requirements it covers, it still counts. Where several limits name a requirement, the smallest applies. The maximum age measured from issuance stays, and both apply. No default is set.
+- `PolicyInput` and `Policy` gain `windowLimits`, a list of `WindowLimit { requirements, maxAge }`. Registration refuses a limit that names no requirement, names a requirement the profile does not have, or has no bound, and more than eight limits.
+- The policy document gains `windowLimits`, with requirements named by their index in the profile. The example policy and the policy of the worked cases limit the window of the surplus requirement, Class 21, to 90 days.
+
+Also
+
+- Section 9.1 states the rule, section 9.2 applies it per requirement, section 9.4 extends `STALE`, section 5.5 refers to it, and the Rationale and Security Considerations say why it is set per requirement and when to use it.
+- Thing that must not happen 23 added, with a test; two tests of the statement registry cover several limits on one requirement and malformed limits.
+
+Numbers: 137 tests. `registerPolicy` takes the new `PolicyInput`, so the ERC-165 identifier of `IACCFStatements` is now `0x28e2abe3`; the other identifiers are unchanged. The unit registry and the grant and manifest libraries are unchanged.
+
+Evidence: the three worked cases were rehearsed with the code of this version on a fresh local chain, 71 transactions. The run on Sepolia follows and is recorded here when it is made.
+
 ## 0.1.3 (2026-12-01)
 
 Review revision, from the first external review in the discussion topic (post 4): a grant that expired without being revoked kept lapsing statements made after it.
