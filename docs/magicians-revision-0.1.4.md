@@ -43,6 +43,6 @@ The Rationale gains "Window limits per requirement", Security Considerations a s
 
 **Evidence on Sepolia**
 
-The three worked cases were rehearsed with the code of this revision on a fresh local chain, 71 transactions. The run on Sepolia is added to this post when it is made.
+The three worked cases ran on Sepolia with the code of this revision, on new contracts: 57 transactions, all successful. Unit registry `0x08dA6357A602EB3eBAf4426d6F5C2b28995dE432`, statement registry `0xD75355B2b637287f8EdeDe2c82d282B12c7fd2e2`, profile registry `0x1564bCB0A94D176560A538B5dFE0b9e4c89ED827`; the manifest and grant libraries and the reference registries of ERC-8419, ERC-8468 and ERC-8490 were reused. The policy of the run limits the observation window of Class 21 to 90 days, as `policyOf` reads it back, and the statement registry reports the new `IACCFStatements` identifier `0x28e2abe3` through ERC-165. At the end the upgraded unit, the successor and the group are cell-complete under that policy and the retired child is not, read back directly from the chain. The contracts of earlier revisions stay on chain as history. Transactions and the state read back: `docs/sepolia-evidence.md` in the reference repository.
 
 The pull request [ethereum/ERCs#2237](https://github.com/ethereum/ERCs/pull/2237) carries this text from this revision on; the reference repository is [garyyang-finchip/ai-cell-completeness](https://github.com/garyyang-finchip/ai-cell-completeness).

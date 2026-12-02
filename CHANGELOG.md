@@ -22,7 +22,7 @@ Editorial, from the review in the pull request (three blocking suggestions): nor
 
 Numbers: 137 tests. `registerPolicy` takes the new `PolicyInput`, so the ERC-165 identifier of `IACCFStatements` is now `0x28e2abe3`; the other identifiers are unchanged. The unit registry and the grant and manifest libraries are unchanged.
 
-Evidence: the three worked cases were rehearsed with the code of this version on a fresh local chain, 71 transactions. The run on Sepolia follows and is recorded here when it is made.
+Evidence: the three worked cases ran on Sepolia with the code of this version, 57 transactions, all successful, on new contracts; the policy of the run limits the window of class 21 to 90 days, as read back from the chain. The reference registries, their records and the manifest and grant libraries were reused. See `docs/sepolia-evidence.md`; the earlier runs stay recorded in `docs/sepolia-evidence-0.1.3.md`, `docs/sepolia-evidence-0.1.2.md`, `docs/sepolia-evidence-0.1.1.md` and under `deployments/sepolia/`. The worked cases were also rehearsed on a fresh local chain, 71 transactions.
 
 ## 0.1.3 (2026-12-01)
 

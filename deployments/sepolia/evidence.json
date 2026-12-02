@@ -1,9 +1,9 @@
 {
-  "adapter8419": "0xddfb95382B67004d3BBA697D95c68065571f13f9",
-  "adapter8468": "0xa9E5FE4eD37F9e6fdf5B083B5F7BF1C0355b7c73",
-  "adapter8490": "0xB7c01ca2DA65dAC94fA97C8005884919CD266773",
+  "adapter8419": "0x82B9699FAfC6027feb0c0aAF1EbA851fB6676067",
+  "adapter8468": "0x522438E8101edbB0e3f32964ef2ECc6B0898e5f5",
+  "adapter8490": "0x1D5864c49AB85a96581cB14c73523E7DBd4b5E9D",
   "alpha": {
-    "authorizationExpiry": 1798703520,
+    "authorizationExpiry": 1798814988,
     "authorizationRevision": 3,
     "boundaryVersion": 5,
     "cellComplete": true,
@@ -15,14 +15,14 @@
     "open": 0,
     "overall": 1,
     "parent": "0x0000000000000000000000000000000000000000000000000000000000000000",
-    "receipt": "0x919b3ba36dbb9ef825b009190ab6f334bf52764c6c5217f91cc453398e00b09c",
+    "receipt": "0xc27b8e90b83a1abfb07dd0b34290e6aa4397196455c3997836dbe4d0cc8806e0",
     "state": 1,
     "transitions": 5,
-    "unitId": "0xed5cd61e871b7ee2a528a5c3558a8d4652bcf8a58a44a58f5119755e279f44b0"
+    "unitId": "0x72082b4f32e1fcaf76a4a076e603ea77ce83c852364bc345aa5a2516ac2beb40"
   },
   "assessor": "0x3C048BCA48eb73BFC5F2E5616E5F2408E386f071",
   "beta": {
-    "authorizationExpiry": 1798703520,
+    "authorizationExpiry": 1798814988,
     "authorizationRevision": 1,
     "boundaryVersion": 3,
     "cellComplete": true,
@@ -34,12 +34,12 @@
     "open": 0,
     "overall": 1,
     "parent": "0x0000000000000000000000000000000000000000000000000000000000000000",
-    "receipt": "0x8ba3b8ecf2be8e2bc2d6d1f5cce189b80a8f7b30a40a19210ac03eb28b56cfd3",
+    "receipt": "0x78cd577b0853944cff6f560103c681736a4e67acb85f7cbc6771da37ef054409",
     "state": 1,
     "transitions": 4,
-    "unitId": "0x8d157d4077fa2cc95396f2f0cc5e40c4cd588b88f6378720c98c2b3f1c84f561"
+    "unitId": "0xd60becdd0b53826dfe5cb2e74e153edd3aefd2cfffa80eee980449ff908ef665"
   },
-  "block": 12248968,
+  "block": 12257378,
   "chainId": 11155111,
   "child": {
     "authorizationExpiry": 0,
@@ -53,14 +53,14 @@
     "manifestVersion": 1,
     "open": 134217727,
     "overall": 0,
-    "parent": "0xed5cd61e871b7ee2a528a5c3558a8d4652bcf8a58a44a58f5119755e279f44b0",
-    "receipt": "0x7e2ebee2ed18aad191f679456a545072e47c9dded5d16bee4e9a5556e9d6d7c0",
+    "parent": "0x72082b4f32e1fcaf76a4a076e603ea77ce83c852364bc345aa5a2516ac2beb40",
+    "receipt": "0xb086b252d88b91c374531af8772e3346c7f07ccba0088b072f3c0e5b0e93495a",
     "state": 5,
     "transitions": 2,
-    "unitId": "0xaa519ce9ed66677bbd342fa6d4cb7ffd7ffe12a044c0d0f944b9f1394732fd69"
+    "unitId": "0xf39b11f337cd695c1ca9cac364e8c110a370fc32f70cac15c6f1fdb5053db0dc"
   },
   "deployer": "0x4307c00dbF459267d727C28079fB13015C47701B",
-  "gate": "0x9aC1f06802eDA37439Fd61b3803FF9169E84541E",
+  "gate": "0x7a0d5F607f46498Df98C4bE01e933c25C9B5355F",
   "group": {
     "authorizationExpiry": 0,
     "authorizationRevision": 0,
@@ -74,21 +74,21 @@
     "open": 0,
     "overall": 1,
     "parent": "0x0000000000000000000000000000000000000000000000000000000000000000",
-    "receipt": "0x0c3513535b6efb7c2454c8e2022ee0ef4404f501e02dba30a16ba9147f5cb8df",
+    "receipt": "0xf0fc1dcb886a88fd30ed25718be7cbb047df490efd78b0da0cb44b718ed82151",
     "state": 1,
     "transitions": 4,
-    "unitId": "0x53bedba3abfce213a00240c424444547496d8dea9a6752f228624d0fd62e93e0"
+    "unitId": "0xa23dc742706d043efc36c82126694652e1a4a70faaeaf118c0efba607b56ca90"
   },
-  "interactionId": "0xde8fbd5e7e2a6ad5951e433393403d3a6d18ee04f425e0410733fcbd4708f551",
+  "interactionId": "0x743373ed7ccc9a0a0dde69dd5fb574babe6f6c0f4d0282ca0130d1097b069626",
   "interactionStage": 4,
-  "policyId": "0x12a3c0a5e40ff7bfe93d794b29b2982428fd0be173d96d6f3c74fc0b4c4f8859",
-  "profileId": "0xbac22d482d5d99f9257ab5fbb06371c0dc6ca0f6aeb9d0fa4b34235fef4729ac",
-  "profiles": "0xD61ee87695CBCFf7a3B450Ab57a0f89b44c802aF",
+  "policyId": "0x369078bca04af2337cf2872776206fa5fa16d91a9b3507b9e8c5ff00e2ffb3bc",
+  "profileId": "0xcda50c5707cd065b5d9695256836174dbf5c8afce9dededef2034072576cedec",
+  "profiles": "0x1564bCB0A94D176560A538B5dFE0b9e4c89ED827",
   "referenceAsfBindings": "0xbf68a5996B6a69c0cfc05147A3a9AeF5796a4EBF",
   "referenceAsfSpecifications": "0x901030F8985a29Ccf914c83102544F9075A7FF33",
   "referenceKya": "0x407515cC23c1f1496C3B82637B555C5439bC5D89",
   "referenceKyaSchemes": "0x193e6C41478Fbb16b7fCfB555DafF545249F807E",
   "referenceMeditation": "0x3bF0440d5B95Bef7fEbf449F7c9E1056b507E481",
-  "statements": "0xf956ae3E42BA243d643ab390163a8d20B1591f52",
-  "units": "0xBDdA2eeb6759F476844C681218138b8e9AbeDC64"
+  "statements": "0xD75355B2b637287f8EdeDe2c82d282B12c7fd2e2",
+  "units": "0x08dA6357A602EB3eBAf4426d6F5C2b28995dE432"
 }

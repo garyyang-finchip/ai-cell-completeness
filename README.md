@@ -69,23 +69,23 @@ Foundry 1.5 or later, Node 20 or later and Python 3.10 or later are enough. Scri
 
 ## Deployments
 
-Version 0.1.3 on Sepolia:
+Version 0.1.4 on Sepolia:
 
 | Contract | Address |
 | --- | --- |
-| ACCFUnitRegistry | `0xBDdA2eeb6759F476844C681218138b8e9AbeDC64` |
-| ACCFProfileRegistry | `0xD61ee87695CBCFf7a3B450Ab57a0f89b44c802aF` |
-| ACCFStatementRegistry | `0xf956ae3E42BA243d643ab390163a8d20B1591f52` |
+| ACCFUnitRegistry | `0x08dA6357A602EB3eBAf4426d6F5C2b28995dE432` |
+| ACCFProfileRegistry | `0x1564bCB0A94D176560A538B5dFE0b9e4c89ED827` |
+| ACCFStatementRegistry | `0xD75355B2b637287f8EdeDe2c82d282B12c7fd2e2` |
 | ACCFManifestLib (linked) | `0x3c2301F1c7371b1eBa5f9aC38A1F1E2058f2228A` |
 | ACCFGrantLib (linked) | `0x039A551961e0304c431bc254aa16Fba712E45D45` |
-| ACCFAdapter8419 | `0xddfb95382B67004d3BBA697D95c68065571f13f9` |
-| ACCFAdapter8468 | `0xa9E5FE4eD37F9e6fdf5B083B5F7BF1C0355b7c73` |
-| ACCFAdapter8490 | `0xB7c01ca2DA65dAC94fA97C8005884919CD266773` |
-| ACCFInteractionGate (example consumer) | `0x9aC1f06802eDA37439Fd61b3803FF9169E84541E` |
+| ACCFAdapter8419 | `0x82B9699FAfC6027feb0c0aAF1EbA851fB6676067` |
+| ACCFAdapter8468 | `0x522438E8101edbB0e3f32964ef2ECc6B0898e5f5` |
+| ACCFAdapter8490 | `0x1D5864c49AB85a96581cB14c73523E7DBd4b5E9D` |
+| ACCFInteractionGate (example consumer) | `0x7a0d5F607f46498Df98C4bE01e933c25C9B5355F` |
 
-The evidence run of version 0.1.3 on Sepolia, 58 transactions, all successful, with the state read back at the end: [docs/sepolia-evidence.md](docs/sepolia-evidence.md). The reference registries of ERC-8419, ERC-8468 and ERC-8490 it used are in [deployments/sepolia/references.json](deployments/sepolia/references.json).
+The evidence run of version 0.1.4 on Sepolia, 57 transactions, all successful, with the state read back at the end: [docs/sepolia-evidence.md](docs/sepolia-evidence.md). The reference registries of ERC-8419, ERC-8468 and ERC-8490 it used are in [deployments/sepolia/references.json](deployments/sepolia/references.json).
 
-The contracts of earlier versions stay on Sepolia as history. Version 0.1.2: unit registry `0xE60891306B6a2f72F2744cC15d7EDB694AAbdF54`, statement registry `0xc8e307353F65Bd3dC06B52786Ae65627993aC050`, recorded in [docs/sepolia-evidence-0.1.2.md](docs/sepolia-evidence-0.1.2.md) and [deployments/sepolia/v0.1.2/](deployments/sepolia/v0.1.2/). Version 0.1.1: unit registry `0xC8Db64b999A4577Cbaf62CaD314f12da63456ee4`, statement registry `0xE16e7054Dcd4914e9675e79f26A1252FEA64Bdb4`, recorded in [docs/sepolia-evidence-0.1.1.md](docs/sepolia-evidence-0.1.1.md) and [deployments/sepolia/v0.1.1/](deployments/sepolia/v0.1.1/).
+The contracts of earlier versions stay on Sepolia as history. Version 0.1.3: unit registry `0xBDdA2eeb6759F476844C681218138b8e9AbeDC64`, statement registry `0xf956ae3E42BA243d643ab390163a8d20B1591f52`, recorded in [docs/sepolia-evidence-0.1.3.md](docs/sepolia-evidence-0.1.3.md) and [deployments/sepolia/v0.1.3/](deployments/sepolia/v0.1.3/). Version 0.1.2: unit registry `0xE60891306B6a2f72F2744cC15d7EDB694AAbdF54`, statement registry `0xc8e307353F65Bd3dC06B52786Ae65627993aC050`, recorded in [docs/sepolia-evidence-0.1.2.md](docs/sepolia-evidence-0.1.2.md) and [deployments/sepolia/v0.1.2/](deployments/sepolia/v0.1.2/). Version 0.1.1: unit registry `0xC8Db64b999A4577Cbaf62CaD314f12da63456ee4`, statement registry `0xE16e7054Dcd4914e9675e79f26A1252FEA64Bdb4`, recorded in [docs/sepolia-evidence-0.1.1.md](docs/sepolia-evidence-0.1.1.md) and [deployments/sepolia/v0.1.1/](deployments/sepolia/v0.1.1/).
 
 ## License
 
