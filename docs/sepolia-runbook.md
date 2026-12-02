@@ -7,16 +7,16 @@ The evidence run executes the three worked cases of the specification on Sepolia
 | Phase | Transactions | What happens |
 | --- | --- | --- |
 | `ACCFReferences deploy` | 7 | Deploys the reference registries of ERC-8419, ERC-8468 and ERC-8490 that the adapters read, with the two libraries one of them links. Skipped when `deployments/<network>/references.json` names registries whose code is on the chain |
-| `ACCFEvidence deploy` | 17 | Deploys the manifest and grant libraries, the three ACCF registries, the three adapters and the example consumer; publishes the reference profile; registers the policy; funds the six other accounts. A library whose code is already on the chain at its deterministic address is not deployed again |
+| `ACCFEvidence deploy` | 18 | Deploys the manifest and grant libraries, the three ACCF registries, the three adapters and the example consumer; publishes the reference profile; registers the policy of the run and a second policy that asks for a sustained surplus, under which the report reads the units; funds the six other accounts. A library whose code is already on the chain at its deterministic address is not deployed again |
 | `caseA1` | 9 | Registers the unit with the declared relation of its lineage scheme, creates its assertion, safety binding and maintenance enrollment, issues six statements, each with the digest it assessed; the unit is cell-complete. Records an earlier run left in reused reference registries are reused, which saves five transactions |
 | `caseA2` | 4 | Suspends and resumes the safety binding (a lapse outside the manifest); upgrades the model; reassesses the eight affected requirements |
 | `caseB1` | 5 | Declares a derivation allowance, derives a child with a grant, registers the later successor, reassesses the parent |
 | `caseB2` | 5 | Assesses the child on its own period; the child is succeeded by the other unit and retired; the successor is assessed again |
 | `caseC1` | 19 | Registers a group and two memberships; an operator grant for the first member before its assessment; the group's own assessment; an interaction between the members with a refusal for missing authorization, a refusal until the second member is assessed with its new grant, and a receipt |
 | `caseC2` | 5 | The second member changes its membership declaration and is assessed again; the group removes the first member, whose kept declaration applies; group and member are assessed again |
-| `report` | 0 | Reads the final state back from the chain, checks it, writes `deployments/sepolia/evidence.json` |
+| `report` | 0 | Reads the final state back from the chain, checks it, including the units under the second policy, writes `deployments/sepolia/evidence.json` |
 
-Seventy-one transactions in the rehearsal of version 0.1.4 on a fresh local chain, about 61 million gas without state-creation pricing, 11 million of it for the reference registries. On Sepolia the reference registries cost seven times their local gas. The driver funds every account for about eight times the rehearsal figures and prints the resulting budget before it sends anything.
+Seventy-two transactions in the rehearsal of version 0.1.5 on a fresh local chain, about 62 million gas without state-creation pricing, 11 million of it for the reference registries. On Sepolia the reference registries cost seven times their local gas. The driver funds every account for about eight times the rehearsal figures and prints the resulting budget before it sends anything.
 
 Before anything else the driver, and then every phase, checks that the endpoint serves the chain the network name stands for: 11155111 for `sepolia`, 31337 for `anvil`. Another name needs `EXPECTED_CHAIN_ID`.
 
@@ -75,6 +75,6 @@ export RPC_URL=http://127.0.0.1:8545
 bash scripts/evidence-run.sh anvil
 ```
 
-`deployments/anvil/evidence.json` in this repository is the report of the rehearsal of version 0.1.4 on a fresh chain. Running the command a second time on the same chain exercises the reuse of reference registries and of the records in them.
+`deployments/anvil/evidence.json` in this repository is the report of the rehearsal of version 0.1.5 on a fresh chain. Running the command a second time on the same chain exercises the reuse of reference registries and of the records in them.
 
 Authorizations granted in the run expire after thirty days. After that, the units whose statements depend on the authorization configuration evaluate as not complete, with `AUTHORIZATION_LAPSED`; that is the intended behavior, and `evidence.json` records the state at the end of the run.

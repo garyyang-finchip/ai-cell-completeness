@@ -636,18 +636,19 @@ contract ACCFNegativeTest is ACCFBase {
         assertFalse(units.isAuthorized(unit, address(0x1000), T.SCOPE_CLAIM));
     }
 
-    /// 23. A statement counts for a requirement although its observation window ended longer ago than the policy
-    /// accepts for that requirement.
+    /// 23. A statement counts for a requirement although its observation window ended longer ago, or lasted less,
+    /// than the policy accepts for that requirement.
     /// The age of a statement runs from its issuance, the age of what it reports from the end of its window. A
-    /// statement issued today about a period that ended long ago is new, and what it reports is old.
-    function test_23_a_window_older_than_the_policy_accepts_does_not_count_for_that_requirement() public {
+    /// statement issued today about a period that ended long ago is new, and what it reports is old; a statement
+    /// about one favourable hour is new and recent, and what it reports is not sustained.
+    function test_23_a_window_outside_the_policy_limit_does_not_count_for_that_requirement() public {
         // Class 21 is requirement 20 of the test profile; the policy accepts a window that ended up to 90 days ago
         T.PolicyInput memory p = _policyInput(T.MIX_SINGLE_ASSESSOR, T.CONFLICT_UNDETERMINED, false);
         p.assessors = new T.AssessorRule[](1);
         p.assessors[0] = T.AssessorRule(assessor, 7);
         p.maxAge = 30 * DAY;
         p.windowLimits = new T.WindowLimit[](1);
-        p.windowLimits[0] = T.WindowLimit(uint256(1) << 20, 90 * DAY);
+        p.windowLimits[0] = T.WindowLimit(uint256(1) << 20, 90 * DAY, 0);
         bytes32 limited = statements.registerPolicy(p);
 
         _issue(assessor, unit, T.AXIS_INFRASTRUCTURE, INFRA, T.Result.Satisfied);
@@ -662,7 +663,7 @@ contract ACCFNegativeTest is ACCFBase {
         // the statement is new, so the age of statements does not stop it; its window is too old for requirement 20
         T.Evaluation memory e = statements.evaluate(unit, limited);
         assertFalse(e.cellComplete);
-        assertEq(e.flags, T.FLAG_STALE);
+        assertEq(e.flags, T.FLAG_WINDOW);
         assertEq(e.open, uint256(1) << 20);
         _assertResult(e.axes[2], T.Result.Undetermined);
         // it still counts for the other requirements it covers, and for a consumer that sets no such limit
@@ -680,8 +681,28 @@ contract ACCFNegativeTest is ACCFBase {
         vm.warp(T0 + DAY + 1);
         e = statements.evaluate(unit, limited);
         assertFalse(e.cellComplete);
-        assertEq(e.flags, T.FLAG_STALE);
+        assertEq(e.flags, T.FLAG_WINDOW);
         assertEq(e.open, uint256(1) << 20);
         assertTrue(statements.isCellComplete(unit, policyId));
+
+        // a policy that asks for a window of at least 90 days on Class 21, ended within 30 days
+        p.windowLimits[0] = T.WindowLimit(uint256(1) << 20, 30 * DAY, 90 * DAY);
+        bytes32 sustained = statements.registerPolicy(p);
+        // a recent profitable hour does not count for requirement 20
+        s = _statement(unit, T.AXIS_ECONOMIC, uint256(1) << 20, T.Result.Satisfied);
+        s.observedFrom = uint48(block.timestamp) - 1 hours;
+        s.observedTo = uint48(block.timestamp);
+        vm.prank(assessor);
+        statements.issue(s);
+        e = statements.evaluate(unit, sustained);
+        assertFalse(e.cellComplete);
+        assertEq(e.flags, T.FLAG_WINDOW);
+        assertEq(e.open, uint256(1) << 20);
+        assertTrue(statements.isCellComplete(unit, policyId));
+        // a window of 90 days that ended within 30 days does
+        s.observedFrom = uint48(block.timestamp) - 90 * DAY;
+        vm.prank(assessor);
+        statements.issue(s);
+        assertTrue(statements.isCellComplete(unit, sustained));
     }
 }

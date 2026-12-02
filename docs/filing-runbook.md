@@ -61,7 +61,7 @@ The script refuses to write the package when an interface quoted in the specific
 
 ## Pull request description
 
-The pull request is [ethereum/ERCs#2237](https://github.com/ethereum/ERCs/pull/2237). Its description, as of 0.1.4, to paste in place of the earlier one (Edit on the first comment of the pull request):
+The pull request is [ethereum/ERCs#2237](https://github.com/ethereum/ERCs/pull/2237). Its description, as of 0.1.5, to paste in place of the earlier one (Edit on the first comment of the pull request):
 
 ```text
 Adds ERC-8523, AI Cell Completeness Framework (ACCF): a verifiable, expiring state
@@ -74,11 +74,13 @@ it survives derivation, migration, succession, repair, upgrade and composition.
 - Requires ERC-165 and ERC-6372. Twelve published ERCs are referenced in the Rationale
   as an informative mapping; none is a dependency.
 - Discussion: https://ethereum-magicians.org/t/erc-8523-ai-cell-completeness-framework-accf/30539
-- Reference repository with 137 tests:
+- Reference repository with 138 tests:
   https://github.com/garyyang-finchip/ai-cell-completeness
 
 Revision 0.1.4: a policy may limit, per requirement, how long ago a statement's
 observation window may have ended (window limits), besides the age of the statement.
+Revision 0.1.5: a window limit may also set a minimum duration of the window, and a
+window that does not meet a limit is flagged WINDOW.
 ```
 
 ## Updating the pull request with a revision

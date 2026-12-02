@@ -3,7 +3,7 @@
   "adapter8468": "0x0DCd1Bf9A1b36cE34237eEaFef220932846BCD82",
   "adapter8490": "0x9A676e781A523b5d0C0e43731313A708CB607508",
   "alpha": {
-    "authorizationExpiry": 1798789492,
+    "authorizationExpiry": 1798816960,
     "authorizationRevision": 3,
     "boundaryVersion": 5,
     "cellComplete": true,
@@ -15,14 +15,21 @@
     "open": 0,
     "overall": 1,
     "parent": "0x0000000000000000000000000000000000000000000000000000000000000000",
-    "receipt": "0xa382a599c200b1b8101597932d998ba72deb10450f95bc204e9f43b621ef6f3c",
+    "receipt": "0xb499345cc43bf6a4114d0760f1d29b57c1cd74046b83b668440da38725f2ba24",
     "state": 1,
     "transitions": 5,
+    "underSustainedPolicy": {
+      "cellComplete": false,
+      "flags": 8192,
+      "open": 1048576,
+      "overall": 0,
+      "receipt": "0x540a17dec901a1ee6bc61c75b5201be038c1ea33c97e0796cffe36495d9f5495"
+    },
     "unitId": "0x534120b47eb8cab1e87b5ebe0ccff686bd7d0b2f9a1c1b67868ad67385251ce2"
   },
   "assessor": "0xb9C7CF4A61ea8AC187238e9489c648957e2Abbc7",
   "beta": {
-    "authorizationExpiry": 1798789492,
+    "authorizationExpiry": 1798816960,
     "authorizationRevision": 1,
     "boundaryVersion": 3,
     "cellComplete": true,
@@ -34,12 +41,19 @@
     "open": 0,
     "overall": 1,
     "parent": "0x0000000000000000000000000000000000000000000000000000000000000000",
-    "receipt": "0xab585faf71f53c6f524da26da73f64e46ef914f22cf85a3267806a70b7b6f6d9",
+    "receipt": "0xdd69717ac97cfd2d0c02989ecee7f6b411c7a49ca98200bbc2ed74f2572e0ddf",
     "state": 1,
     "transitions": 4,
+    "underSustainedPolicy": {
+      "cellComplete": false,
+      "flags": 8192,
+      "open": 1048576,
+      "overall": 0,
+      "receipt": "0x7d81a9bccf56d7b27e1035a031556f5414c919840f430f4773fd2da75322a853"
+    },
     "unitId": "0xe880f671c9e4093547e04e6007a45fc6d60e1bd621b3edc4ee0fa0d80bdc8687"
   },
-  "block": 71,
+  "block": 72,
   "chainId": 31337,
   "child": {
     "authorizationExpiry": 0,
@@ -54,13 +68,20 @@
     "open": 134217727,
     "overall": 0,
     "parent": "0x534120b47eb8cab1e87b5ebe0ccff686bd7d0b2f9a1c1b67868ad67385251ce2",
-    "receipt": "0x2eab5001a76345387d70beefdc17f941ab12fbfc55a5bfa86d4793012f72ddbd",
+    "receipt": "0x1273323dee8750bb5db2c59b8b4b234a933951cf6e4d2a55c4235fca267ee45a",
     "state": 5,
     "transitions": 2,
+    "underSustainedPolicy": {
+      "cellComplete": false,
+      "flags": 8464,
+      "open": 134217727,
+      "overall": 0,
+      "receipt": "0x107a28956371958e5e453c68f3b869a5146a206faf6936743c1be80514ffc10a"
+    },
     "unitId": "0xccc44fecf04ed852589cdbbd3c08c229e97d356ac6bb5d91f8b139beb8bfc364"
   },
   "deployer": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
-  "gate": "0x9A9f2CCfdE556A7E9Ff0848998Aa4a0CFD8863AE",
+  "gate": "0x68B1D87F95878fE05B998F19b66F4baba5De1aed",
   "group": {
     "authorizationExpiry": 0,
     "authorizationRevision": 0,
@@ -74,12 +95,19 @@
     "open": 0,
     "overall": 1,
     "parent": "0x0000000000000000000000000000000000000000000000000000000000000000",
-    "receipt": "0x4c87bd4077f21f032dc8d3cf68c681a05b81ead3a843c9d4712a975a208694a2",
+    "receipt": "0xb34000a528d9e781efc520cd7af13642e559daeb2e5173c2c9c94f49bfeb2399",
     "state": 1,
     "transitions": 4,
+    "underSustainedPolicy": {
+      "cellComplete": false,
+      "flags": 8192,
+      "open": 1048576,
+      "overall": 0,
+      "receipt": "0x67a5df0c09ce960982a488ef0c346cad141a9b612a4f4e7eaf127b23d50c2549"
+    },
     "unitId": "0x453c4ca4009ddec05d0dc9bce608229282543f1f722fae560c5c812f1f30e91a"
   },
-  "interactionId": "0xe835b748177cd7554e663c8f2d5b8ac00e26a90b5648ff4e3f4a074a4acdc59f",
+  "interactionId": "0x2318bee4a0814683fafea57e09171c92d11d341fcc2578198a5c76f94f16dde8",
   "interactionStage": 4,
   "policyId": "0x2898d745ab278457dc5b83ea61986411e883a506f752dd14d5309098cfd594d9",
   "profileId": "0x6409c73a9dc2f4650dc5dfe9fd6456e48d3936826b591c138db6610fa34f090f",
@@ -90,5 +118,6 @@
   "referenceKyaSchemes": "0x9fE46736679d2D9a65F0992F2272dE9f3c7fa6e0",
   "referenceMeditation": "0x0165878A594ca255338adfa4d48449f69242Eb8F",
   "statements": "0xB7f8BC63BbcaD18155201308C8f3540b07f84F5e",
+  "sustainedPolicyId": "0x96cdf20d27b83b7bc326df5a417f4c2ffddb1bdb261f8cdd9953b075c1991e9d",
   "units": "0x8A791620dd6260079BF849Dc5567aDC3F2FdC318"
 }

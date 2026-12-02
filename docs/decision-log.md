@@ -117,6 +117,18 @@ Alternatives considered: a bound on the observation window at issuance, which wo
 
 Post 8 of the topic proposed an external verification profile under ERC-8404 that would recompute the derived view off chain under a pinned policy, as an answer to question 7 of the first post. It is a discussion item and needs no change to the draft: the policy is immutable, the inputs of a view are named in section 9.2 and the receipt of section 9.3 commits to them, and the draft takes no dependency on another proposal.
 
+## Review in the discussion topic (applied in 0.1.5)
+
+Post 12 of the topic asked whether a consumer can require a minimum observation duration for class 21, since an assessor could report a recent profitable hour and leave out the losses around it.
+
+| # | Issue | Change |
+| --- | --- | --- |
+| E3 | A window limit bounds how long ago the window ended, not how long it lasted, so a statement about one favourable hour that ended yesterday passed it | A window limit may also set a minimum duration of the window; for the requirements it names, a shorter window does not count. Where several limits name a requirement, the largest minimum duration applies. A window that does not meet a limit, too old or too short, is flagged `WINDOW`, a new flag; `STALE` again means the age of the statement only |
+
+Alternatives considered: a minimum duration per policy, which cannot tell the window of class 21 from the others; a minimum duration enforced at issuance, which would refuse true statements about short periods to every consumer; requiring windows to cover whole accounting periods, which the registry cannot check and which belongs to the method of class 20. Selection from pieces of favourable periods, and income booked into the window from outside it, are left to the method, which a policy can restrict to methods that fix the window to whole accounting periods.
+
+Post 13 of the topic reports a replay of the 0.1.4 filing head under the external verification profile proposed in post 8. It is a discussion item and needs no change to the draft. The minimum duration of 0.1.5 changes the policy configuration and adds one flag, which the profile would follow when it moves its pin.
+
 ## Review in the pull request (applied in 0.1.4)
 
 An editor's review of the pull request asked that normative keywords appear only in the Specification.

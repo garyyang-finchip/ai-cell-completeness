@@ -69,6 +69,7 @@ contract ACCFEvidence is Script {
     address internal meditation;
     bytes32 internal profileId;
     bytes32 internal policyId;
+    bytes32 internal sustainedPolicyId;
 
     // ---------------------------------------------------------------------
     // Setup shared by every phase
@@ -118,6 +119,7 @@ contract ACCFEvidence is Script {
         adapter8490 = vm.parseJsonAddress(state, ".adapter8490");
         profileId = vm.parseJsonBytes32(state, ".profileId");
         policyId = vm.parseJsonBytes32(state, ".policyId");
+        sustainedPolicyId = vm.parseJsonBytes32(state, ".sustainedPolicyId");
         string memory references = vm.readFile(string.concat(dir, "references.json"));
         kyaSchemes = vm.parseJsonAddress(references, ".kyaSchemes");
         kya = vm.parseJsonAddress(references, ".kya");
@@ -310,12 +312,19 @@ contract ACCFEvidence is Script {
         p.conflictRule = T.CONFLICT_UNDETERMINED;
         p.acceptedStates = uint8(1) << uint8(T.OperatingState.Active);
         p.liveEvidence = true;
-        // the surplus requirement, Class 21, counts only on a window that ended within 90 days
+        // the surplus requirement, Class 21, counts only on a window that ended within 90 days; no minimum duration,
+        // since the derived unit of case B is assessed on its own period, which in this run lasts minutes
         p.windowLimits = new T.WindowLimit[](1);
-        p.windowLimits[0] = T.WindowLimit(uint256(1) << 20, 90 days);
+        p.windowLimits[0] = T.WindowLimit(uint256(1) << 20, 90 days, 0);
         p.contentHash = _doc("policy");
         p.uri = _uri("policy");
         policyId = statements.registerPolicy(p);
+        // the same policy for a consumer that relies on a sustained surplus: the window of Class 21 has to have ended
+        // within 30 days and to have lasted at least 90 days; the report reads the units of the run under it
+        p.windowLimits[0] = T.WindowLimit(uint256(1) << 20, 30 days, 90 days);
+        p.contentHash = _doc("policy-sustained");
+        p.uri = _uri("policy-sustained");
+        sustainedPolicyId = statements.registerPolicy(p);
         gate = new ACCFInteractionGate(address(units), address(statements), policyId);
 
         payable(vm.addr(controllerAPk)).transfer(vm.envUint("GAS_CONTROLLER_A") * price);
@@ -335,7 +344,8 @@ contract ACCFEvidence is Script {
         vm.serializeAddress(key, "adapter8468", adapter8468);
         vm.serializeAddress(key, "adapter8490", adapter8490);
         vm.serializeBytes32(key, "profileId", profileId);
-        string memory json = vm.serializeBytes32(key, "policyId", policyId);
+        vm.serializeBytes32(key, "policyId", policyId);
+        string memory json = vm.serializeBytes32(key, "sustainedPolicyId", sustainedPolicyId);
         vm.writeJson(json, string.concat(dir, "state.json"));
     }
 
@@ -688,7 +698,25 @@ contract ACCFEvidence is Script {
         vm.serializeUint(key, "flags", e.flags);
         vm.serializeUint(key, "open", e.open);
         vm.serializeBytes32(key, "receipt", e.receipt);
+        vm.serializeString(key, "underSustainedPolicy", _sustainedJson(string.concat(key, "-sustained"), unitId));
         return vm.serializeBool(key, "cellComplete", e.cellComplete);
+    }
+
+    /// @dev The evaluation of a unit under the policy that asks for a sustained surplus.
+    function _sustainedJson(string memory key, bytes32 unitId) internal returns (string memory) {
+        T.Evaluation memory e = statements.evaluate(unitId, sustainedPolicyId);
+        vm.serializeUint(key, "overall", uint8(e.overall));
+        vm.serializeUint(key, "flags", e.flags);
+        vm.serializeUint(key, "open", e.open);
+        vm.serializeBytes32(key, "receipt", e.receipt);
+        return vm.serializeBool(key, "cellComplete", e.cellComplete);
+    }
+
+    /// @dev Under the policy that asks for a sustained surplus, a unit whose windows lasted minutes is not complete,
+    /// for Class 21 only, and the reason is the window.
+    function _expectShortWindow(bytes32 unitId, string memory what) internal view {
+        T.Evaluation memory e = statements.evaluate(unitId, sustainedPolicyId);
+        _expect(!e.cellComplete && e.flags == T.FLAG_WINDOW && e.open == uint256(1) << 20, what);
     }
 
     /// @notice Reads the final state back from the chain, checks it and writes evidence.json.
@@ -709,6 +737,15 @@ contract ACCFEvidence is Script {
         _expect(units.claimantOf(CAPACITY) == _beta(), "claim with the successor");
         _expect(units.derivationOf(_alpha()).granted == 60_000000, "budget granted once");
         _expect(gate.interactionOf(interaction).stage == ACCFInteractionGate.Stage.Receipted, "interaction receipted");
+        T.Policy memory sustained = statements.policyOf(sustainedPolicyId);
+        _expect(
+            sustained.windowLimits.length == 1 && sustained.windowLimits[0].maxAge == 30 days
+                && sustained.windowLimits[0].minDuration == 90 days,
+            "window limit of the sustained policy"
+        );
+        _expectShortWindow(_alpha(), "alpha under the sustained policy");
+        _expectShortWindow(_beta(), "beta under the sustained policy");
+        _expectShortWindow(_group(), "group under the sustained policy");
 
         string memory key = "evidence";
         vm.serializeUint(key, "chainId", block.chainid);
@@ -728,6 +765,7 @@ contract ACCFEvidence is Script {
         vm.serializeAddress(key, "referenceMeditation", meditation);
         vm.serializeBytes32(key, "profileId", profileId);
         vm.serializeBytes32(key, "policyId", policyId);
+        vm.serializeBytes32(key, "sustainedPolicyId", sustainedPolicyId);
         vm.serializeBytes32(key, "interactionId", interaction);
         vm.serializeUint(key, "interactionStage", uint8(gate.interactionOf(interaction).stage));
         vm.serializeAddress(key, "assessor", vm.addr(assessorPk));

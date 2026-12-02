@@ -658,6 +658,13 @@ function buildExamples() {
     liveEvidence: true,
     note: "One assessor has to support all three axes. A statement whose referenced record lapsed does not support. For the surplus requirement, Class 21, the observation window has to have ended within 90 days. A relying party fixes the policy identifier before it relies on an evaluation; accepting a state other than active is not readiness.",
   };
+  // The same policy for a consumer that relies on a sustained surplus: the window of Class 21 has to be recent
+  // and long, so a favourable short period does not stand for the quarter.
+  ex["policy-sustained"] = {
+    ...ex["policy"],
+    windowLimits: [{ requirements: [20], maxAge: 30 * 86400, minDuration: 90 * 86400 }],
+    note: "As the example policy, for a consumer that relies on a sustained surplus: for Class 21 the observation window has to have ended within 30 days and to have lasted at least 90 days. A relying party fixes the policy identifier before it relies on an evaluation; accepting a state other than active is not readiness.",
+  };
 
   // Case A: assessment, upgrade, reassessment. The lineage scheme declares that it relies on the model
   // (memory is copied only where the model license allows), so a model change reaches it as well.
@@ -1033,7 +1040,7 @@ function cmdVectors() {
 
 const SCHEMA_OF = (name) => {
   if (name === "profile") return "profile";
-  if (name === "policy") return "policy";
+  if (name === "policy" || name === "policy-sustained") return "policy";
   const leaf = name.split("/").pop();
   if (leaf.startsWith("descriptor")) return "unit-descriptor";
   if (leaf.startsWith("manifest")) return "manifest";

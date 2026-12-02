@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.1.5 (2026-12-02)
+
+Review revision, from post 12 of the discussion topic: a window limit bounds how long ago an observation window ended, not how long it lasted, so a statement about one favourable hour that ended yesterday passed it.
+
+Change
+
+- A window limit MAY also set a **minimum duration**: for the requirements it names, a statement counts only if its observation window lasted at least that long. A limit sets a maximum age, a minimum duration or both. Where several limits name a requirement, the smallest maximum age and the largest minimum duration apply.
+- A window that does not meet the limit, too old or too short, is flagged `WINDOW`, a new flag (`1 << 13`). The age of the window, flagged `STALE` in 0.1.4, moves there, so that `STALE` again means only that a statement expired or is older than the policy accepts.
+- `WindowLimit` gains `minDuration`. Registration refuses a limit with neither bound.
+- The entries of the policy document's `windowLimits` take `maxAge`, `minDuration` or both. A second example policy, `policy-sustained.json`, asks for a window of class 21 that ended within 30 days and lasted at least 90 days.
+
+Also
+
+- Sections 9.1, 9.2, 9.4 and 5.5, the Rationale and Security Considerations. Section 9.1 says what a duration cannot catch, a window put together from favourable pieces, and that this is a matter of the method (class 20), which a policy can restrict.
+- Thing that must not happen 23 now covers a window that lasted less than the policy accepts; its test checks a recent hour against a minimum of 90 days. A new test of the statement registry checks that the largest minimum duration applies and that a duration without a maximum age accepts a window that ended long ago.
+
+Numbers: 138 tests. `registerPolicy` takes the new `WindowLimit`, so the ERC-165 identifier of `IACCFStatements` is now `0x2702b483`; the other identifiers are unchanged. The unit registry and the grant and manifest libraries are unchanged; the statement registry is 16,109 bytes.
+
+Evidence: the three worked cases ran on Sepolia with the code of this version, 58 transactions, all successful, on new contracts. The policy of the run keeps the 90-day maximum age on class 21 and sets no minimum duration, since the derived unit of case B is assessed on its own period, which in the run lasts minutes. The run also registers the sustained policy of the example; read back from the chain, the units that are cell-complete under the run's policy are not complete under it, for class 21 alone, flagged `WINDOW`. See `docs/sepolia-evidence.md`; the run of 0.1.4 is recorded in `docs/sepolia-evidence-0.1.4.md` and `deployments/sepolia/v0.1.4/`, the earlier ones as before. The worked cases were also rehearsed on a fresh local chain, 72 transactions.
+
 ## 0.1.4 (2026-12-02)
 
 Review revision, from post 7 of the discussion topic: the maximum age of a policy runs from a statement's issuance, so a statement issued today about a period that ended long ago passes it.
