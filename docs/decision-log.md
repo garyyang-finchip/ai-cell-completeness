@@ -116,3 +116,13 @@ Post 7 of the topic found that a policy could not bound the age of what a statem
 Alternatives considered: a bound on the observation window at issuance, which would refuse statements about past periods that are true and useful to a consumer that asks for less; a single bound per policy, which would force a consumer to choose between the bound it wants for a surplus and the one it wants for health over recent operation; a bound per axis, which cannot tell class 20 from class 21. The reviewer's proposal, a separate age for class 21 measured from the end of the window, is the case the per-requirement limit was built around.
 
 Post 8 of the topic proposed an external verification profile under ERC-8404 that would recompute the derived view off chain under a pinned policy, as an answer to question 7 of the first post. It is a discussion item and needs no change to the draft: the policy is immutable, the inputs of a view are named in section 9.2 and the receipt of section 9.3 commits to them, and the draft takes no dependency on another proposal.
+
+## Review in the pull request (applied in 0.1.4)
+
+An editor's review of the pull request asked that normative keywords appear only in the Specification.
+
+| # | Place | Applied as |
+| --- | --- | --- |
+| P1 | Rationale, the reference mapping: "a deployment MAY use others" | Lowercase, as suggested; the mapping is informative |
+| P2 | Security Considerations, "A label is not a state and not an authorization": two requirements on consumers | Meant to bind, so moved into section 9.1 in capitals; the Security Considerations refer to section 9.1 |
+| P3 | Security Considerations, "Self-replication and control": three recommendations to deployers and one on profiles | Lowercase, as suggested; they are advice, and the binding rules for derivation are in section 7.4 |

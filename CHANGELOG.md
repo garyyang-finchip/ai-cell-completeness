@@ -15,6 +15,11 @@ Also
 - Section 9.1 states the rule, section 9.2 applies it per requirement, section 9.4 extends `STALE`, section 5.5 refers to it, and the Rationale and Security Considerations say why it is set per requirement and when to use it.
 - Thing that must not happen 23 added, with a test; two tests of the statement registry cover several limits on one requirement and malformed limits.
 
+Editorial, from the review in the pull request (three blocking suggestions): normative keywords appear only in the Specification.
+
+- The Rationale's "a deployment may use others" and the advice to deployers in "Self-replication and control" are now in lowercase, as suggested.
+- The two requirements on consumers in "A label is not a state and not an authorization" are meant to bind, so they moved into section 9.1 in capitals: a consumer MUST read the derived view under its own policy at the time it relies on the state of a unit, and MUST check authorization separately on its own execution path. Security Considerations refers to section 9.1.
+
 Numbers: 137 tests. `registerPolicy` takes the new `PolicyInput`, so the ERC-165 identifier of `IACCFStatements` is now `0x28e2abe3`; the other identifiers are unchanged. The unit registry and the grant and manifest libraries are unchanged.
 
 Evidence: the three worked cases were rehearsed with the code of this version on a fresh local chain, 71 transactions. The run on Sepolia follows and is recorded here when it is made.
