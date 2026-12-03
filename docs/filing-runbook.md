@@ -74,7 +74,7 @@ it survives derivation, migration, succession, repair, upgrade and composition.
 - Requires ERC-165 and ERC-6372. Twelve published ERCs are referenced in the Rationale
   as an informative mapping; none is a dependency.
 - Discussion: https://ethereum-magicians.org/t/erc-8523-ai-cell-completeness-framework-accf/30539
-- Reference repository with 138 tests:
+- Reference repository with 139 tests:
   https://github.com/garyyang-finchip/ai-cell-completeness
 
 Revision 0.1.4: a policy may limit, per requirement, how long ago a statement's

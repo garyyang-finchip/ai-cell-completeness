@@ -20,6 +20,8 @@ Numbers: 138 tests. `registerPolicy` takes the new `WindowLimit`, so the ERC-165
 
 Evidence: the three worked cases ran on Sepolia with the code of this version, 58 transactions, all successful, on new contracts. The policy of the run keeps the 90-day maximum age on class 21 and sets no minimum duration, since the derived unit of case B is assessed on its own period, which in the run lasts minutes. The run also registers the sustained policy of the example; read back from the chain, the units that are cell-complete under the run's policy are not complete under it, for class 21 alone, flagged `WINDOW`. See `docs/sepolia-evidence.md`; the run of 0.1.4 is recorded in `docs/sepolia-evidence-0.1.4.md` and `deployments/sepolia/v0.1.4/`, the earlier ones as before. The worked cases were also rehearsed on a fresh local chain, 72 transactions.
 
+Added after post 18 of the discussion topic, without a change to the specification or the contracts: a test that a limit with only a minimum duration does not take part in choosing the smallest maximum age, with the two limits listed in either order. The selection already skipped such limits; the test fails against the selection of 0.1.4, which a duration-only limit would have reset. 139 tests.
+
 ## 0.1.4 (2026-12-02)
 
 Review revision, from post 7 of the discussion topic: the maximum age of a policy runs from a statement's issuance, so a statement issued today about a period that ended long ago passes it.

@@ -20,7 +20,7 @@ The state is never stored. A consumer derives it, under its own stated policy, f
 | `assets/erc-8523/examples/` | Documents of the three worked cases |
 | `assets/erc-8523/vectors/` | Vectors computed outside Solidity and replayed against the contracts |
 | `assets/erc-8523/reference-mapping.json` | Informative mapping of twelve published ERCs to the functions the Baseline asks for |
-| `test/` | 138 Foundry tests in seven suites |
+| `test/` | 139 Foundry tests in seven suites |
 | `test/vendor/` | Reference registries of ERC-8419, ERC-8468 and ERC-8490, unchanged, for the adapter tests |
 | `script/`, `scripts/` | Evidence run, setup, filing-package generator |
 | `tools/` | Document commitments, schema checks, the economic rules, vector generation |
@@ -41,7 +41,7 @@ The state is never stored. A consumer derives it, under its own stated policy, f
 
 ```sh
 bash scripts/setup.sh                      # fetches forge-std
-forge test                                 # 138 tests
+forge test                                 # 139 tests
 
 cd tools && npm ci && cd ..
 forge build && node tools/accf.mjs check   # examples against schemas, vectors and the economic rules
@@ -57,7 +57,7 @@ Foundry 1.5 or later, Node 20 or later and Python 3.10 or later are enough. Scri
 | --- | --- | --- |
 | `ACCFUnits.t.sol` | 40 | Cell Records, manifest entries, revisions, declared relations and root, dependency digests, transition rules and the scope of every change, operators and the bound on grants in force, authorization revision and expiry, control change and recovery, account approvals, exclusive claims, derivation limits, succession, membership and its kept declaration |
 | `ACCFProfiles.t.sol` | 13 | The Baseline class table, refusal of profiles that leave a class out or weaken one, conditional requirements, profiles without the Baseline |
-| `ACCFStatements.t.sol` | 31 | Issuance rules including the expected digest and dependencies a profile requires through relations, revocation, expiry, methods, operating states, window limits per requirement, the conjunction, the three mixing modes and the three conflict rules, policies, the evaluation receipt |
+| `ACCFStatements.t.sol` | 32 | Issuance rules including the expected digest and dependencies a profile requires through relations, revocation, expiry, methods, operating states, window limits per requirement, the conjunction, the three mixing modes and the three conflict rules, policies, the evaluation receipt |
 | `ACCFCases.t.sol` | 8 | The three worked cases end to end, including the interaction with a recorded refusal |
 | `ACCFNegative.t.sol` | 25 | The twenty-three things that must not happen, one test per group, and two related cases |
 | `ACCFAdapters.t.sol` | 15 | The three adapters against the reference registries of the ERCs they read; lapses outside the manifest; dynamic and static references; adapter isolation (gas, answer size, range) and independence from the caller's gas |

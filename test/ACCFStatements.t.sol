@@ -358,6 +358,52 @@ contract ACCFStatementsTest is ACCFBase {
         assertTrue(statements.isCellComplete(unit, limited));
     }
 
+    function test_policy_takes_the_smallest_maximum_age_in_either_order_of_the_limits() public {
+        _issue(assessor, unit, T.AXIS_INFRASTRUCTURE, INFRA, T.Result.Satisfied);
+        _issue(assessor, unit, T.AXIS_PROTOCOL, PROTO, T.Result.Satisfied);
+        // a limit with a maximum age and a limit with only a minimum duration name Class 21; a limit without a
+        // maximum age does not take part in choosing the smallest one, so both bounds hold in either order
+        for (uint256 order = 0; order < 2; ++order) {
+            T.PolicyInput memory p = _policyInput(T.MIX_SINGLE_ASSESSOR, T.CONFLICT_UNDETERMINED, false);
+            p.assessors = new T.AssessorRule[](1);
+            p.assessors[0] = T.AssessorRule(assessor, 7);
+            p.windowLimits = new T.WindowLimit[](2);
+            p.windowLimits[order] = T.WindowLimit(uint256(1) << 20, 30 * DAY, 0);
+            p.windowLimits[1 - order] = T.WindowLimit(uint256(1) << 20, 0, 90 * DAY);
+            bytes32 limited = statements.registerPolicy(p);
+            assertEq(statements.policyOf(limited).windowLimits[order].maxAge, 30 * DAY);
+            assertEq(statements.policyOf(limited).windowLimits[1 - order].maxAge, 0);
+
+            // a window of 100 days that ended 40 days ago is too old for Class 21
+            T.StatementInput memory s = _statement(unit, T.AXIS_ECONOMIC, ECON, T.Result.Satisfied);
+            s.observedFrom = uint48(block.timestamp) - 140 * DAY;
+            s.observedTo = uint48(block.timestamp) - 40 * DAY;
+            vm.prank(assessor);
+            statements.issue(s);
+            T.Evaluation memory e = statements.evaluate(unit, limited);
+            assertFalse(e.cellComplete);
+            assertEq(e.flags, T.FLAG_WINDOW);
+            assertEq(e.open, uint256(1) << 20);
+
+            // a window of 10 days that ended now is too short for it
+            s.observedFrom = uint48(block.timestamp) - 10 * DAY;
+            s.observedTo = uint48(block.timestamp);
+            vm.prank(assessor);
+            statements.issue(s);
+            e = statements.evaluate(unit, limited);
+            assertFalse(e.cellComplete);
+            assertEq(e.flags, T.FLAG_WINDOW);
+            assertEq(e.open, uint256(1) << 20);
+
+            // a window of 100 days that ended 10 days ago meets both
+            s.observedFrom = uint48(block.timestamp) - 110 * DAY;
+            s.observedTo = uint48(block.timestamp) - 10 * DAY;
+            vm.prank(assessor);
+            statements.issue(s);
+            assertTrue(statements.isCellComplete(unit, limited));
+        }
+    }
+
     function test_policy_refuses_malformed_window_limits() public {
         T.PolicyInput memory p = _policyInput(T.MIX_SINGLE_ASSESSOR, T.CONFLICT_UNDETERMINED, false);
         p.assessors = new T.AssessorRule[](1);

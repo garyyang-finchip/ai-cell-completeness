@@ -127,6 +127,8 @@ Post 12 of the topic asked whether a consumer can require a minimum observation 
 
 Alternatives considered: a minimum duration per policy, which cannot tell the window of class 21 from the others; a minimum duration enforced at issuance, which would refuse true statements about short periods to every consumer; requiring windows to cover whole accounting periods, which the registry cannot check and which belongs to the method of class 20. Selection from pieces of favourable periods, and income booked into the window from outside it, are left to the method, which a policy can restrict to methods that fix the window to whole accounting periods.
 
+Post 18 asked whether a limit with a minimum duration and no maximum age, stored with a maximum age of 0, resets the smallest maximum age when it is listed after another limit on the same requirement, as the selection of 0.1.4 would. The selection of 0.1.5 takes a maximum age only when it is not zero, so it does not; a test now checks the two limits in either order.
+
 Post 13 of the topic reports a replay of the 0.1.4 filing head under the external verification profile proposed in post 8. It is a discussion item and needs no change to the draft. The minimum duration of 0.1.5 changes the policy configuration and adds one flag, which the profile would follow when it moves its pin.
 
 ## Review in the pull request (applied in 0.1.4)
