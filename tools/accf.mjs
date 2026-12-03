@@ -825,33 +825,36 @@ function buildExamples() {
 function referenceMapping() {
   const row = (erc, title, fn, supports, boundary, adapter = false) => ({ erc, title, function: fn, supports, boundary, adapter });
   return {
-    note: "Informative. The twelve proposals below are one set of mechanisms that can fill the functions the Baseline Requirements ask for. Another mechanism that meets the same requirement can take the place of any of them. A row says what a record under the proposal supports and what it does not.",
+    note: "Informative. The fifteen proposals below are one set of mechanisms that can fill the functions the Baseline Requirements ask for. Another mechanism that meets the same requirement can take the place of any of them. A row says what a record under the proposal supports and what it does not.",
     functions: [
       "identity, authorization and verifiable claims",
       "supply and demand",
+      "economic accounting and valuation",
       "discovery and information",
+      "confidential computation and disclosure",
       "order",
       "composition",
       "self-maintenance",
     ],
-    authorization: "Authorization is a required function of its own. In this mapping it is carried by account, delegation or execution-gating mechanisms of the deployment; none of the twelve proposals is by itself a source of authorization.",
+    authorization: "Authorization is a required function of its own. In this mapping it is carried by account, delegation or execution-gating mechanisms of the deployment; none of the fifteen proposals is by itself a source of authorization.",
     proposals: [
       row(8338, "Token-Bound Executable Skills", "supply and demand", "Which skill package, in which version and with which integrity commitment, a unit uses or offers.", "Says nothing about whether the skill can be executed in the unit's current environment."),
       row(8414, "Token-Bound Task Tenders", "supply and demand", "Tasks, acceptance rules, escrowed reward, delivery and settlement: the link between demand, work and income.", "A settled task shows income from one task, not a surplus over a period."),
       row(8419, "Know-Your-Agent (KYA) Framework", "identity, authorization and verifiable claims", "Scheme-based assertions about a subject with evidence, validity, revocation and binding to the current controller.", "An assertion is what its issuer states under its scheme; it grants no permission.", true),
+      row(8434, "Agent Identity (AID)", "identity, authorization and verifiable claims", "An identity anchored in an address: its one-to-one binding to a registered agent, liveness inside a window, retirement after which a successor anchor can bind the agent, and the facets its document lists with their provenance and access mode.", "An active identity grants no permission, and a facet is only as good as its provenance."),
       row(8436, "Agent Collective Decision Framework", "order", "Collective decisions under explicit authorization, with procedure, finality and result.", "A decision has effect only through an authorization and an execution path bound to it."),
       row(8444, "Agentic Resource Discovery (ARD) Onchain", "discovery and information", "Discovery, anchoring and publication control of agents, skills, tasks and other resources.", "Being discoverable says nothing about being available or authorized."),
       row(8447, "Swarm AI Framework", "composition", "Group boundary, charter, members, collaboration structure and life cycle.", "A swarm record does not make the swarm complete; the group is assessed on its own boundary."),
+      row(8454, "AIFi Unit Framework", "economic accounting and valuation", "An economic object named and bounded as one whole, with observations of its stocks and transfers over a window and valuation receipts produced by identified methods.", "Observations and a valuation do not show a surplus or the ability to pay; a valuation is not income."),
       row(8468, "Agent Safety Framework (ASF)", "order", "Adoption of a pinned safety specification for a subject and a scope, with enforcement locations and interveners.", "Records the adoption and its state; does not show that the arrangement is enforced on every execution path, and is not a source of authorization.", true),
       row(8471, "AI Dispute Resolution Framework (ADRF)", "order", "Admission, evidence method, bounded ruling and procedure for disputes about existing obligations.", "A bound dispute path closes exceptions; it does not show that obligations are met."),
       row(8489, "Agent Information Flow Paradigm", "discovery and information", "Rules of an information channel: roles, observation, provision and redistribution.", "Channel rules do not show what was actually disclosed off chain."),
       row(8490, "Agent Meditation Mechanism", "self-maintenance", "Attributable, versioned self-maintenance records across runtime, memory and skills, tasks and roles, and cognition, with timeliness.", "A record shows that maintenance was registered on time, not that the described maintenance took place.", true),
       row(8501, "Generative Engine Optimization Framework", "discovery and information", "Declarations, observation commitments and profiles of how generative engines represent an object.", "Applies to units whose duties include being found through generative engines; not a condition of completeness for others."),
       row(8506, "AI Inference Token Onchain", "supply and demand", "Specification, metering, authorized consumption and settlement of entitlements to inference supply.", "Fixes no price and no conversion between suppliers; an entitlement held is not a cost covered."),
+      row(8525, "FHE Interaction Framework", "confidential computation and disclosure", "Operations computed on encrypted objects by parties that cannot decrypt them, and disclosures of one object to a named audience on valid authority, each recorded with evidence.", "Confidentiality holds only as far as the declared crypto profile and trust conditions; a result computed on encrypted inputs is no more correct than its inputs."),
     ],
     reserved: [
-      "an agent identity profile, when one is available as a published proposal",
-      "an economic unit framework for boundary, classification and valuation statements",
       "an allow and deny list framework for admission to scopes",
     ],
   };

@@ -4,7 +4,7 @@ ERC-8523, draft. An AI unit, which may be an agent, a robot or another independe
 
 The state is never stored. A consumer derives it, under its own stated policy, from attributable statements that expire, can be revoked, and stop applying when the part of the unit they depend on changes. A derived unit, a successor, an upgraded unit and a group each establish the state on their own record.
 
-- Specification: [ERCS/erc-8523.md](ERCS/erc-8523.md), version 0.1.5
+- Specification: [ERCS/erc-8523.md](ERCS/erc-8523.md), version 0.1.6
 - Discussion: [Ethereum Magicians](https://ethereum-magicians.org/t/erc-8523-ai-cell-completeness-framework-accf/30539)
 - Pull request: [ethereum/ERCs#2237](https://github.com/ethereum/ERCs/pull/2237), from the branch [garyyang-finchip/ERCs:add-erc-ai-cell-completeness](https://github.com/garyyang-finchip/ERCs/tree/add-erc-ai-cell-completeness) ([steps](docs/filing-runbook.md))
 - Changes: [CHANGELOG.md](CHANGELOG.md); decisions and review rulings: [docs/decision-log.md](docs/decision-log.md)
@@ -19,7 +19,7 @@ The state is never stored. A consumer derives it, under its own stated policy, f
 | `assets/erc-8523/schemas/` | JSON Schemas of the documents |
 | `assets/erc-8523/examples/` | Documents of the three worked cases |
 | `assets/erc-8523/vectors/` | Vectors computed outside Solidity and replayed against the contracts |
-| `assets/erc-8523/reference-mapping.json` | Informative mapping of twelve published ERCs to the functions the Baseline asks for |
+| `assets/erc-8523/reference-mapping.json` | Informative mapping of fifteen published ERCs to the functions the Baseline asks for |
 | `test/` | 139 Foundry tests in seven suites |
 | `test/vendor/` | Reference registries of ERC-8419, ERC-8468 and ERC-8490, unchanged, for the adapter tests |
 | `script/`, `scripts/` | Evidence run, setup, filing-package generator |

@@ -131,6 +131,10 @@ Post 18 asked whether a limit with a minimum duration and no maximum age, stored
 
 Post 13 of the topic reports a replay of the 0.1.4 filing head under the external verification profile proposed in post 8. It is a discussion item and needs no change to the draft. The minimum duration of 0.1.5 changes the policy configuration and adds one flag, which the profile would follow when it moves its pin.
 
+## Informative mapping completed (applied in 0.1.6)
+
+Three of the proposals the first package could not yet name have been published: ERC-8434 (Agent Identity), ERC-8454 (AIFi Unit Framework) and ERC-8525 (FHE Interaction Framework). Each is added to the informative mapping with what a record under it supports and what it does not. ERC-8454 fills the place reserved for an economic unit framework and ERC-8434 the place reserved for an agent identity profile; ERC-8525 has no reserved place, and is listed under confidential computation and disclosure, a mechanism for the selective disclosure the Security Considerations describe. Two functions are new in the mapping, economic accounting and valuation and confidential computation and disclosure; the Baseline is unchanged. The place reserved for an allow and deny list framework stays reserved until one is published.
+
 ## Review in the pull request (applied in 0.1.4)
 
 An editor's review of the pull request asked that normative keywords appear only in the Specification.

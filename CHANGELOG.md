@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.6 (2026-12-03)
+
+Editorial revision: the informative mapping of the Rationale takes in three proposals published since the first package, which it had reserved places for or did not yet name.
+
+- ERC-8434, Agent Identity (AID), under identity, authorization and verifiable claims: an identity anchored in an address, with its binding to a registered agent, liveness, retirement and successor, and facets with their provenance and access mode. Not an authority to act.
+- ERC-8454, AIFi Unit Framework, under a new function, economic accounting and valuation: an economic object bounded as one whole, with observations of its stocks and transfers over a window and valuation receipts. Not a surplus and not an ability to pay.
+- ERC-8525, FHE Interaction Framework, under a new function, confidential computation and disclosure: operations on encrypted objects by parties that cannot decrypt them, and disclosures to named audiences on valid authority. Confidentiality only as far as its declared profile and trust conditions.
+
+The mapping now names fifteen published proposals (`reference-mapping.json` follows); the place reserved for an allow and deny list framework for admission to scopes stays reserved until such a proposal is published. The Specification, the contracts, the interface identifiers, the schemas and the vectors are unchanged, and so is the Sepolia evidence of 0.1.5. 139 tests.
+
 ## 0.1.5 (2026-12-02)
 
 Review revision, from post 12 of the discussion topic: a window limit bounds how long ago an observation window ended, not how long it lasted, so a statement about one favourable hour that ended yesterday passed it.
